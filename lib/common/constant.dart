@@ -9,7 +9,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/widgets.dart';
 
-const appName = 'FlClash Mod';
+const appName = 'Veil';
 const appUserAgentName = 'FlClashMod';
 const defaultTunDevice = 'FlClashMod';
 const appHelperService = 'FlClashModHelperService';
