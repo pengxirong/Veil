@@ -274,7 +274,7 @@ Map<String, dynamic> _$SnifferConfigToJson(_SnifferConfig instance) =>
 _Tun _$TunFromJson(Map<String, dynamic> json) => _Tun(
   enable: json['enable'] as bool? ?? false,
   device: json['device'] as String? ?? defaultTunDevice,
-  stack: $enumDecodeNullable(_$TunStackEnumMap, json['stack']) ?? TunStack.mips,
+  stack: $enumDecodeNullable(_$TunStackEnumMap, json['stack']) ?? TunStack.mixed,
   routeAddress:
       (json['route-address'] as List<dynamic>?)
           ?.map((e) => e as String)
@@ -898,7 +898,7 @@ _PatchClashConfig _$PatchClashConfigFromJson(Map<String, dynamic> json) =>
       disableKeepAlive: json['disable-keep-alive'] as bool? ?? false,
       routingMark: (json['routing-mark'] as num?)?.toInt() ?? 0,
       unifiedDelay: json['unified-delay'] as bool? ?? true,
-      tcpConcurrent: json['tcp-concurrent'] as bool? ?? true,
+      tcpConcurrent: json['tcp-concurrent'] as bool? ?? false,
       tun: json['tun'] == null
           ? defaultTun
           : Tun.safeFormJson(json['tun'] as Map<String, Object?>?),
@@ -921,7 +921,7 @@ _PatchClashConfig _$PatchClashConfigFromJson(Map<String, dynamic> json) =>
           : _geoXUrlFromJson(json['geox-url'] as Map<String, Object?>?),
       geodataLoader:
           $enumDecodeNullable(_$GeodataLoaderEnumMap, json['geodata-loader']) ??
-          GeodataLoader.memconservative,
+          GeodataLoader.standard,
       globalUa: json['global-ua'] as String?,
       externalController:
           $enumDecodeNullable(
@@ -939,7 +939,7 @@ _PatchClashConfig _$PatchClashConfigFromJson(Map<String, dynamic> json) =>
       geoUpdateInterval: (json['geo-update-interval'] as num?)?.toInt() ?? 24,
       testUrl: json['test-url'] as String? ?? defaultTestUrl,
       generalOverrideKeys: json['general-override-keys'] == null
-          ? const {}
+          ? defaultGeneralOverrideKeys
           : _generalOverrideKeysFromJson(json['general-override-keys'] as List),
       mitm: json['mitm'] == null
           ? defaultMitm

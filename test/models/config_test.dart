@@ -391,16 +391,19 @@ void main() {
     test('default values', () {
       const props = VpnProps();
       expect(props.enable, true);
-      expect(props.systemProxy, true);
+      expect(props.systemProxy, false);
       expect(props.ipv6, false);
-      expect(props.allowBypass, true);
-      expect(props.dnsHijacking, false);
+      expect(props.allowBypass, false);
+      expect(props.dnsHijacking, true);
       expect(props.accessControlProps.enable, false);
     });
 
     test('fromJson handles null', () {
       final props = VpnProps.fromJson(null);
       expect(props.enable, true);
+      expect(props.systemProxy, false);
+      expect(props.allowBypass, false);
+      expect(props.dnsHijacking, true);
     });
 
     test('round-trip with custom values', () {
@@ -410,14 +413,18 @@ void main() {
       );
       const props = VpnProps(
         enable: false,
-        systemProxy: false,
+        systemProxy: true,
         ipv6: true,
+        allowBypass: true,
+        dnsHijacking: false,
         accessControlProps: accessControl,
       );
       final restored = roundTrip(() => props.toJson(), VpnProps.fromJson);
       expect(restored.enable, false);
-      expect(restored.systemProxy, false);
+      expect(restored.systemProxy, true);
       expect(restored.ipv6, true);
+      expect(restored.allowBypass, true);
+      expect(restored.dnsHijacking, false);
     });
   });
 
@@ -426,7 +433,7 @@ void main() {
       const props = NetworkProps();
       expect(props.systemProxy, true);
       expect(props.bypassDomain, defaultBypassDomain);
-      expect(props.bypassPrivateRoute, true);
+      expect(props.bypassPrivateRoute, false);
       expect(props.appendSystemDns, false);
     });
 
@@ -603,7 +610,12 @@ void main() {
       expect(config.allowLan, false);
       expect(config.mode, Mode.rule);
       expect(config.externalController, ExternalControllerStatus.close);
-      expect(config.geodataLoader, GeodataLoader.memconservative);
+      expect(config.unifiedDelay, true);
+      expect(config.tcpConcurrent, false);
+      expect(config.ipv6, false);
+      expect(config.testUrl, defaultTestUrl);
+      expect(config.geodataLoader, GeodataLoader.standard);
+      expect(config.generalOverrideKeys, defaultGeneralOverrideKeys);
       expect(config.interfaceNameMode, InterfaceNameMode.clear);
       expect(config.interfaceName, '');
       expect(config.geoAutoUpdate, isTrue);
@@ -795,7 +807,10 @@ void main() {
     test('a legacy config keeps overriding what it used to, defaults '
         'included', () {
       final config = PatchClashConfig.fromJson(
-        savedBefore({'tcp-concurrent': false}),
+        savedBefore({
+          'tcp-concurrent': true,
+          'geodata-loader': 'memconservative',
+        }),
       );
 
       expect(config.generalOverrideKeys, {
@@ -804,7 +819,8 @@ void main() {
         GeneralOverrideKey.ipv6,
         GeneralOverrideKey.geodataLoader,
       });
-      expect(config.tcpConcurrent, false);
+      expect(config.tcpConcurrent, true);
+      expect(config.geodataLoader, GeodataLoader.memconservative);
       expect(config.ipv6, false);
       expect(config.unifiedDelay, true);
     });
@@ -822,7 +838,7 @@ void main() {
       final json = defaultClashConfig
           .copyWith(
             ipv6: true,
-            tcpConcurrent: false,
+            tcpConcurrent: true,
             generalOverrideKeys: {GeneralOverrideKey.ipv6},
           )
           .toUpdateParams(
@@ -837,11 +853,12 @@ void main() {
     });
 
     test('picking a key reloads the profile', () {
-      final picked = defaultClashConfig.copyWith(
+      final unpicked = defaultClashConfig.copyWith(generalOverrideKeys: {});
+      final picked = unpicked.copyWith(
         generalOverrideKeys: {GeneralOverrideKey.ipv6},
       );
 
-      expect(picked.setupOnly, isNot(defaultClashConfig.setupOnly));
+      expect(picked.setupOnly, isNot(unpicked.setupOnly));
     });
   });
 
@@ -860,7 +877,7 @@ void main() {
         mode: Mode.global,
         logLevel: LogLevel.debug,
         ipv6: true,
-        tcpConcurrent: false,
+        tcpConcurrent: true,
         externalController: ExternalControllerStatus.open,
         secret: 'secret',
         unifiedDelay: false,
@@ -893,7 +910,9 @@ void main() {
         defaultClashConfig.copyWith(hosts: const {'a.test': '1.1.1.1'}),
         defaultClashConfig.copyWith(dns: defaultDns.copyWith(ipv6: true)),
         defaultClashConfig.copyWith(tunOverrideKeys: {TunOverrideKey.gso}),
-        defaultClashConfig.copyWith(geodataLoader: GeodataLoader.standard),
+        defaultClashConfig.copyWith(
+          geodataLoader: GeodataLoader.memconservative,
+        ),
       ];
 
       for (final config in setupOnlyChanges) {
@@ -1274,7 +1293,7 @@ void main() {
       expect(config.patchClashConfig.mixedPort, 7891);
       expect(config.patchClashConfig.mode, Mode.rule);
       expect(config.patchClashConfig.tun.enable, true);
-      expect(config.patchClashConfig.tun.stack, TunStack.mips);
+      expect(config.patchClashConfig.tun.stack, TunStack.mixed);
       expect(config.hotKeyActions, [
         const HotKeyAction(action: HotAction.mode, key: 1),
       ]);

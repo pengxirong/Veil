@@ -131,11 +131,28 @@ void main() {
     },
   );
 
+  test(
+    'default bypassPrivateRoute keeps private ranges out of route-exclude-address',
+    () async {
+      final tun = await _tunOf(
+        rawConfig: {
+          'tun': {
+            'route-exclude-address': ['100.64.0.0/10'],
+          },
+        },
+        overrides: const ProfileOverrides(),
+        bypassPrivateRoute: const NetworkProps().bypassPrivateRoute,
+      );
+
+      expect(tun['route-exclude-address'], ['100.64.0.0/10']);
+    },
+  );
+
   test('leaves the profile alone without picked keys', () async {
     final tun = await _tunOf(
       rawConfig: {
         'tun': {
-          'mtu': 1500,
+          'mtu': 9000,
           'exclude-interface': ['eth1'],
         },
       },
@@ -144,8 +161,38 @@ void main() {
       ),
     );
 
-    expect(tun['mtu'], 1500);
+    expect(tun['mtu'], 9000);
     expect(tun['exclude-interface'], ['eth1']);
     expect(tun.containsKey('disable-icmp-forwarding'), isFalse);
+  });
+
+  test('legacy tun override keeps explicit mtu 9000 and skips default 1500', () async {
+    final legacy = PatchClashConfig.fromJson({
+      'tun': {'mtu': 9000},
+    });
+    final fromLegacy = await _tunOf(
+      rawConfig: {
+        'tun': {'mtu': 1400},
+      },
+      overrides: ProfileOverrides(
+        tun: legacy.tunOverride,
+        tunOverrideKeys: legacy.tunOverrideKeys,
+      ),
+    );
+    expect(fromLegacy['mtu'], 9000);
+
+    final withDefault = PatchClashConfig.fromJson({
+      'tun': {'mtu': defaultTunMtu},
+    });
+    final fromDefault = await _tunOf(
+      rawConfig: {
+        'tun': {'mtu': 1400},
+      },
+      overrides: ProfileOverrides(
+        tun: withDefault.tunOverride,
+        tunOverrideKeys: withDefault.tunOverrideKeys,
+      ),
+    );
+    expect(fromDefault['mtu'], 1400);
   });
 }

@@ -43,7 +43,7 @@ const defaultGeoXUrl = {
 
 const defaultMixedPort = 7890;
 const defaultKeepAliveInterval = 30;
-const defaultTunMtu = 9000;
+const defaultTunMtu = 1500;
 const minTunMtu = 1280;
 const maxTunMtu = 65535;
 const defaultCongestionController = 'cubic';
@@ -1143,7 +1143,7 @@ abstract class Tun with _$Tun {
   const factory Tun({
     @Default(false) bool enable,
     @Default(defaultTunDevice) String device,
-    @Default(TunStack.mips) TunStack stack,
+    @Default(TunStack.mixed) TunStack stack,
     @JsonKey(name: 'route-address') @Default([]) List<String> routeAddress,
     @JsonKey(fromJson: _mtuFromJson) @Default(defaultTunMtu) int mtu,
     @JsonKey(
@@ -2106,6 +2106,14 @@ Set<GeneralOverrideKey> _generalOverrideKeysFromJson(List<Object?> json) => {
     ?GeneralOverrideKey.values.firstWhereOrNull((key) => key.path == path),
 };
 
+const defaultGeneralOverrideKeys = {
+  GeneralOverrideKey.testUrl,
+  GeneralOverrideKey.unifiedDelay,
+  GeneralOverrideKey.tcpConcurrent,
+  GeneralOverrideKey.ipv6,
+  GeneralOverrideKey.geodataLoader,
+};
+
 /// Forced over every profile until they became optional overrides.
 const _legacyForcedGeneralKeys = [
   GeneralOverrideKey.unifiedDelay,
@@ -2115,7 +2123,7 @@ const _legacyForcedGeneralKeys = [
 ];
 
 Map<String, Object?> _withLegacyGeneralOverrideKeys(Map<String, Object?> json) {
-  if (json.containsKey(_generalOverrideKeysJsonKey)) {
+  if (json.isEmpty || json.containsKey(_generalOverrideKeysJsonKey)) {
     return json;
   }
   final testUrl = json[GeneralOverrideKey.testUrl.path];
@@ -2163,7 +2171,7 @@ abstract class PatchClashConfig with _$PatchClashConfig {
     @Default(false) @JsonKey(name: 'disable-keep-alive') bool disableKeepAlive,
     @Default(0) @JsonKey(name: 'routing-mark') int routingMark,
     @Default(true) @JsonKey(name: 'unified-delay') bool unifiedDelay,
-    @Default(true) @JsonKey(name: 'tcp-concurrent') bool tcpConcurrent,
+    @Default(false) @JsonKey(name: 'tcp-concurrent') bool tcpConcurrent,
     @Default(defaultTun) @JsonKey(fromJson: Tun.safeFormJson) Tun tun,
     @Default(defaultDns) @JsonKey(fromJson: Dns.safeDnsFromJson) Dns dns,
     @Default({})
@@ -2182,7 +2190,7 @@ abstract class PatchClashConfig with _$PatchClashConfig {
       toJson: _geoXUrlToJson,
     )
     Map<GeoResource, String> geoXUrl,
-    @Default(GeodataLoader.memconservative)
+    @Default(GeodataLoader.standard)
     @JsonKey(name: 'geodata-loader')
     GeodataLoader geodataLoader,
     @JsonKey(name: 'global-ua') String? globalUa,
@@ -2194,7 +2202,7 @@ abstract class PatchClashConfig with _$PatchClashConfig {
     @Default(true) @JsonKey(name: 'geo-auto-update') bool geoAutoUpdate,
     @Default(24) @JsonKey(name: 'geo-update-interval') int geoUpdateInterval,
     @Default(defaultTestUrl) @JsonKey(name: 'test-url') String testUrl,
-    @Default({})
+    @Default(defaultGeneralOverrideKeys)
     @JsonKey(
       name: _generalOverrideKeysJsonKey,
       fromJson: _generalOverrideKeysFromJson,

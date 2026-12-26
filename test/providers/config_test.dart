@@ -52,10 +52,12 @@ void main() {
   });
 
   group('VpnSetting provider', () {
-    test('default value has enable true', () {
+    test('default value matches factory defaults', () {
       final value = container.read(vpnSettingProvider);
       expect(value.enable, true);
-      expect(value.systemProxy, true);
+      expect(value.systemProxy, false);
+      expect(value.allowBypass, false);
+      expect(value.dnsHijacking, true);
     });
 
     test('can update state', () {

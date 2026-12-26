@@ -61,7 +61,36 @@ void main() {
     expect(find.text(l.updateChannel), findsNothing);
   });
 
+  testWidgets('shows factory defaults on a fresh config', (tester) async {
+    await pumpGeneralView(tester);
+    final l = currentAppLocalizations;
+
+    bool switchOf(String label) {
+      final row = find.ancestor(
+        of: find.text(label),
+        matching: find.byType(ListRow),
+      );
+      return tester
+          .widget<Switch>(
+            find.descendant(of: row, matching: find.byType(Switch)),
+          )
+          .value;
+    }
+
+    expect(find.text(l.delayTestTimeout), findsOneWidget);
+    expect(find.text('2000 ms'), findsOneWidget);
+    expect(find.text(l.testUrl), findsOneWidget);
+    expect(find.text(defaultTestUrl), findsOneWidget);
+    expect(switchOf(l.unifiedDelay), isTrue);
+    expect(switchOf(l.tcpConcurrent), isFalse);
+    expect(switchOf('IPv6'), isFalse);
+    expect(switchOf(l.geodataLoader), isFalse);
+  });
+
   testWidgets('lists no override until one is added', (tester) async {
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(generalOverrideKeys: {}));
     await pumpGeneralView(tester);
     final l = currentAppLocalizations;
 

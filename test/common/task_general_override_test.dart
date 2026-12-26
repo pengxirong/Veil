@@ -31,11 +31,44 @@ Future<YamlMap> _configOf(PatchClashConfig patchConfig) async {
 
 void main() {
   test('leaves the profile alone without picked keys', () async {
-    final config = await _configOf(const PatchClashConfig());
+    final config = await _configOf(
+      const PatchClashConfig(generalOverrideKeys: {}),
+    );
 
     for (final MapEntry(:key, :value) in _profile.entries) {
       expect(config[key], value, reason: key);
     }
+  });
+
+  test('applies the default general overrides without test-url', () async {
+    // Every key starts opposite to the factory default so dropping any key
+    // from defaultGeneralOverrideKeys breaks this test.
+    final result = await makeRealProfileTask(
+      const MakeRealProfileState(
+        profilesPath: '/profiles',
+        profileId: 1,
+        rawConfig: {
+          'unified-delay': false,
+          'tcp-concurrent': true,
+          'ipv6': true,
+          'geodata-loader': 'memconservative',
+        },
+        realPatchConfig: PatchClashConfig(),
+        overrides: ProfileOverrides(),
+        appendSystemDns: false,
+        proxyGroups: [],
+        rules: [],
+        addedRules: [],
+        defaultUA: 'FlClash-Test',
+      ),
+    );
+    final config = loadYaml(result.yaml) as YamlMap;
+
+    expect(config['unified-delay'], true);
+    expect(config['tcp-concurrent'], false);
+    expect(config['ipv6'], false);
+    expect(config['geodata-loader'], 'standard');
+    expect(config.containsKey('test-url'), isFalse);
   });
 
   test('replaces only the picked keys', () async {

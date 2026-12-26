@@ -43,13 +43,11 @@ final _toggleCases = <_ToggleCase>[
     'allow bypass',
     const AllowBypassItem(),
     (c) => c.read(vpnSettingProvider).allowBypass,
-    initial: true,
   ),
   _ToggleCase(
     'vpn system proxy',
     const VpnSystemProxyItem(),
     (c) => c.read(vpnSettingProvider).systemProxy,
-    initial: true,
   ),
   _ToggleCase(
     'system proxy',
@@ -62,12 +60,12 @@ final _toggleCases = <_ToggleCase>[
     'dns hijacking',
     const DNSHijackingItem(),
     (c) => c.read(vpnSettingProvider).dnsHijacking,
+    initial: true,
   ),
   _ToggleCase(
     'bypass private route',
     const BypassPrivateRouteItem(),
     (c) => c.read(networkSettingProvider).bypassPrivateRoute,
-    initial: true,
   ),
 ];
 
@@ -103,16 +101,26 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('bypass private route switch starts off by default', (
+    tester,
+  ) async {
+    await pumpItem(tester, const BypassPrivateRouteItem());
+
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+  });
+
   group('toggles write to their own setting', () {
     for (final testCase in _toggleCases) {
       testWidgets('${testCase.name} flips both ways', (tester) async {
         await pumpItem(tester, testCase.widget);
 
         expect(testCase.read(container), testCase.initial);
+        expect(tester.widget<Switch>(find.byType(Switch)).value, testCase.initial);
 
         await tester.tap(find.byType(Switch));
         await tester.pumpAndSettle();
         expect(testCase.read(container), !testCase.initial);
+        expect(tester.widget<Switch>(find.byType(Switch)).value, !testCase.initial);
 
         await tester.tap(find.byType(Switch));
         await tester.pumpAndSettle();
@@ -125,6 +133,8 @@ void main() {
     testWidgets('the stack picker writes the chosen tun stack', (tester) async {
       await pumpItem(tester, const TunStackItem());
       final initial = container.read(patchClashConfigProvider).tun.stack;
+      expect(initial, TunStack.mixed);
+      expect(find.text(initial.name), findsOneWidget);
       final target = TunStack.values.firstWhere((item) => item != initial);
 
       await tester.tap(find.byType(ListRow).first);
@@ -284,12 +294,41 @@ void main() {
       expect(find.text(currentAppLocalizations.addOverrideEntry), findsNothing);
     });
 
+    testWidgets('TCP congestion control shows only for mips stack', (
+      tester,
+    ) async {
+      await pumpItem(
+        tester,
+        const TunSection(isDesktop: false, isLinux: false, isWindows: false),
+      );
+      final l = currentAppLocalizations;
+      expect(
+        container.read(patchClashConfigProvider).tun.stack,
+        TunStack.mixed,
+      );
+      expect(find.text(l.congestionController), findsNothing);
+
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith.tun(stack: TunStack.mips));
+      await tester.pumpAndSettle();
+      expect(find.text(l.congestionController), findsOneWidget);
+
+      for (final stack in const [TunStack.gvisor, TunStack.system, TunStack.mixed]) {
+        container
+            .read(patchClashConfigProvider.notifier)
+            .update((state) => state.copyWith.tun(stack: stack));
+        await tester.pumpAndSettle();
+        expect(find.text(l.congestionController), findsNothing);
+      }
+    });
+
     testWidgets('a number shows the core default and resets to it', (
       tester,
     ) async {
       await pumpItem(tester, items().first);
       final l = currentAppLocalizations;
-      expect(find.text('9000'), findsOneWidget);
+      expect(find.text('1500'), findsOneWidget);
 
       await tester.tap(find.text('MTU'));
       await tester.pumpAndSettle();
@@ -302,7 +341,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.reset));
       await tester.pumpAndSettle();
-      expect(container.read(patchClashConfigProvider).tun.mtu, 9000);
+      expect(container.read(patchClashConfigProvider).tun.mtu, 1500);
     });
 
     test('keep-alive rows stay off Android and the mark is Linux only', () {
