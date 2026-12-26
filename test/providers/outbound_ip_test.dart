@@ -2,6 +2,7 @@ import 'package:fl_clash/common/service_probe.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/route_state.dart';
@@ -27,9 +28,10 @@ void main() {
 
   setUp(() => core = _MockCore());
 
-  ProviderContainer build({bool proxied = true}) {
+  ProviderContainer build({bool proxied = true, bool visible = true}) {
     final container = ProviderContainer(
       overrides: [
+        appVisibleProvider.overrideWithValue(visible),
         routeTrackerProvider.overrideWithBuild(
           (_, _) => RouteState(
             coreEpoch: 1,
@@ -73,18 +75,32 @@ void main() {
     },
   );
 
-  test('does not auto-probe direct outbound while the proxy is off', () async {
+  test('auto-probes direct outbound while the proxy is off', () async {
     when(() => core.outboundIp(any())).thenAnswer((_) async => _answer);
     final container = build(proxied: false);
 
     container.read(outboundIpProbeProvider.notifier).watch(routedOutbound);
-    await pumpEventQueue();
 
-    verifyNever(() => core.outboundIp(any()));
-    expect(
-      container.read(outboundIpProbeProvider).entryOf(routedOutbound).phase,
-      ProbePhase.empty,
-    );
+    expect((await asked()).proxyName, directOutbound);
+    final entry = container
+        .read(outboundIpProbeProvider)
+        .entryOf(routedOutbound);
+    expect(entry.phase, ProbePhase.fresh);
+    expect(entry.value?.ip, '2.2.2.2');
+  });
+
+  test('does not auto-probe when hidden even while proxied or direct', () async {
+    when(() => core.outboundIp(any())).thenAnswer((_) async => _answer);
+    for (final proxied in [false, true]) {
+      final container = build(proxied: proxied, visible: false);
+      container.read(outboundIpProbeProvider.notifier).watch(routedOutbound);
+      await pumpEventQueue();
+      verifyNever(() => core.outboundIp(any()));
+      expect(
+        container.read(outboundIpProbeProvider).entryOf(routedOutbound).phase,
+        ProbePhase.empty,
+      );
+    }
   });
 
   test('allows manual refresh to probe direct when the proxy is off', () async {
@@ -96,7 +112,7 @@ void main() {
     expect((await asked()).proxyName, directOutbound);
   });
 
-  test('starts probing once proxy turns on and stops cleanly when off', () async {
+  test('re-probes across proxy off and on transitions', () async {
     var epoch = 1;
     when(() => core.outboundIp(any())).thenAnswer(
       (_) async => OutboundIpResult(
@@ -120,26 +136,29 @@ void main() {
     );
     container.read(outboundIpProbeProvider.notifier).watch(routedOutbound);
     await pumpEventQueue();
-    verifyNever(() => core.outboundIp(any()));
+    final first = verify(() => core.outboundIp(captureAny())).captured.single
+        as OutboundIpParams;
+    expect(first.proxyName, directOutbound);
+    clearInteractions(core);
 
     epoch = 2;
     tracker.applySnapshot(
       const RouteSnapshot(coreEpoch: 2, routeVersion: 2, running: true),
     );
     await Future<void>.delayed(const Duration(milliseconds: 400));
-    verify(() => core.outboundIp(any())).called(1);
+    final second = verify(() => core.outboundIp(captureAny())).captured.single
+        as OutboundIpParams;
+    expect(second.proxyName, isEmpty);
     clearInteractions(core);
 
     epoch = 3;
     tracker.applySnapshot(
       const RouteSnapshot(coreEpoch: 3, routeVersion: 3, running: false),
     );
-    await pumpEventQueue();
-    expect(
-      container.read(outboundIpProbeProvider).entryOf(routedOutbound).phase,
-      ProbePhase.empty,
-    );
-    verifyNever(() => core.outboundIp(any()));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final third = verify(() => core.outboundIp(captureAny())).captured.single
+        as OutboundIpParams;
+    expect(third.proxyName, directOutbound);
   });
 
   test('looks a node up through itself', () async {

@@ -110,22 +110,84 @@ SelectedProxyState getRealSelectedProxyState(
   SelectedProxyState state, {
   required List<Group> groups,
   required Map<String, String> selectedMap,
+}) => _resolveRealSelectedProxyState(
+  state,
+  groups: groups,
+  selectedMap: selectedMap,
+  visited: {},
+);
+
+SelectedProxyState _resolveRealSelectedProxyState(
+  SelectedProxyState state, {
+  required List<Group> groups,
+  required Map<String, String> selectedMap,
+  required Set<String> visited,
 }) {
   if (state.proxyName.isEmpty) return state;
   final group = groups.getGroup(state.proxyName);
   final newState = state.copyWith(group: true);
-  if (group == null) return newState;
+  if (group == null || !visited.add(state.proxyName)) return newState;
   final currentSelectedName = group.getCurrentSelectedName(
     selectedMap[newState.proxyName] ?? '',
   );
-  if (currentSelectedName.isEmpty) {
+  if (currentSelectedName.isEmpty || visited.contains(currentSelectedName)) {
     return newState;
   }
-  return getRealSelectedProxyState(
+  return _resolveRealSelectedProxyState(
     newState.copyWith(proxyName: currentSelectedName, testUrl: group.testUrl),
     groups: groups,
     selectedMap: selectedMap,
+    visited: visited,
   );
+}
+
+String? resolveActiveNodeName({
+  required Mode mode,
+  required List<Group> groups,
+  required Map<String, String> selectedMap,
+  String? directLabel,
+}) {
+  if (mode == Mode.direct) {
+    return directLabel;
+  }
+  final entryGroup = switch (mode) {
+    Mode.global => groups.getGroup(GroupName.GLOBAL.name),
+    Mode.rule => _primaryRuleGroup(groups, selectedMap),
+    Mode.direct => null,
+  };
+  if (entryGroup == null) {
+    return null;
+  }
+  final resolved = computeRealSelectedProxyState(
+    entryGroup.name,
+    groups: groups,
+    selectedMap: selectedMap,
+  ).proxyName;
+  return resolved.isEmpty ? null : resolved;
+}
+
+Group? _primaryRuleGroup(
+  List<Group> groups,
+  Map<String, String> selectedMap,
+) {
+  Group? fallback;
+  for (final group in groups) {
+    if (group.hidden == true || group.name == GroupName.GLOBAL.name) {
+      continue;
+    }
+    final hasSelection =
+        group.all.isNotEmpty ||
+        group.realNow.isNotEmpty ||
+        (selectedMap[group.name]?.isNotEmpty ?? false);
+    if (!hasSelection) {
+      continue;
+    }
+    if (group.type == GroupType.Selector) {
+      return group;
+    }
+    fallback ??= group;
+  }
+  return fallback;
 }
 
 SelectedProxyState computeRealSelectedProxyState(

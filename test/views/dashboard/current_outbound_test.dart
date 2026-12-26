@@ -27,6 +27,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/glyph_finders.dart';
 import '../../helpers/test_app.dart';
+import '../../helpers/test_profiles.dart';
 import 'package:prism_ui/prism_ui.dart';
 import '../../helpers/host_scaffold.dart';
 
@@ -78,21 +79,23 @@ OutboundIpResult _address({int coreEpoch = 1}) => OutboundIpResult(
   routeVersion: 1,
 );
 
-Widget _card({DashboardDensity density = DashboardDensity.standard}) =>
-    HostScaffold(
-      body: Align(
-        alignment: Alignment.topLeft,
-        child: SizedBox(
-          width: density.isDesktop ? 600 : 380,
-          height: density.isDesktop ? 208 : null,
-          child: DashboardDensityScope(
-            density: density,
-            scale: 1,
-            child: const CurrentOutboundCard(),
-          ),
-        ),
+Widget _card({
+  DashboardDensity density = DashboardDensity.standard,
+  double? width,
+}) => HostScaffold(
+  body: Align(
+    alignment: Alignment.topLeft,
+    child: SizedBox(
+      width: width ?? (density.isDesktop ? 600 : 380),
+      height: density.isDesktop ? 208 : null,
+      child: DashboardDensityScope(
+        density: density,
+        scale: 1,
+        child: const CurrentOutboundCard(),
       ),
-    );
+    ),
+  ),
+);
 
 Widget _app(
   Future<IpQuality> Function(Ref ref, String ip) quality, {
@@ -462,7 +465,7 @@ void main() {
       await tester.pumpWidget(_probingApp(core));
       await tester.pump();
       await tester.pump(commonDuration);
-      expect(find.text('Not running'), findsWidgets);
+      expect(find.text(_ip), findsOneWidget);
 
       await startProxy(tester);
       expect(phaseOf(tester), ProbePhase.probing);
@@ -495,23 +498,104 @@ void main() {
       await tester.pumpWidget(_probingApp(core));
       await tester.pump();
       await tester.pump(commonDuration);
-      expect(asked, isEmpty);
 
       await startProxy(tester);
       await tester.pump(probeConfirmDelay);
       await tester.pumpAndSettle();
       expect(find.text('Check failed'), findsOneWidget);
       expect(find.text('Tap the icon to retry'), findsOneWidget);
-      expect(asked, [routedOutbound, routedOutbound]);
+      expect(find.text('Switch node'), findsOneWidget);
+      expect(asked, [directOutbound, routedOutbound, routedOutbound]);
 
       await tester.tap(find.byTooltip('Retry'));
       await tester.pump();
-      expect(asked, hasLength(3));
+      expect(asked, hasLength(4));
       await tester.pumpAndSettle();
       expect(find.text('Check failed'), findsOneWidget);
 
       await tester.pump(const Duration(minutes: 1));
-      expect(asked, hasLength(3));
+      expect(asked, hasLength(4));
+    });
+
+    testWidgets('auto-probes local IP while stopped and switches to proxied', (
+      tester,
+    ) async {
+      final core = _MockCore();
+      final asked = <String>[];
+      when(() => core.outboundIp(any())).thenAnswer((invocation) async {
+        final params =
+            invocation.positionalArguments.single as OutboundIpParams;
+        asked.add(params.proxyName);
+        return _address();
+      });
+      await tester.pumpWidget(_probingApp(core));
+      await tester.pump();
+      await tester.pump(commonDuration);
+
+      expect(asked, [directOutbound]);
+      expect(find.text('Not running'), findsOneWidget);
+      expect(find.text(_ip), findsOneWidget);
+      expect(find.text('Residential'), findsOneWidget);
+      expect(find.text('Example Broadband'), findsOneWidget);
+
+      await startProxy(tester);
+      await tester.pump(commonDuration);
+      expect(asked, [directOutbound, routedOutbound]);
+    });
+
+    testWidgets('failure while running offers switch-node action to proxies', (
+      tester,
+    ) async {
+      final core = _MockCore();
+      when(() => core.outboundIp(any())).thenAnswer(
+        (_) async => const OutboundIpResult(
+          error: 'timeout',
+          coreEpoch: 1,
+          routeVersion: 1,
+        ),
+      );
+      await tester.pumpWidget(_probingApp(core, started: true));
+      await tester.pump();
+      await tester.pump(commonDuration);
+
+      expect(find.text('Unavailable'), findsOneWidget);
+      expect(_chip(tester, 'Unavailable').tone, DashboardChipTone.error);
+      expect(find.text('Switch node'), findsOneWidget);
+      await tester.tap(find.text('Switch node'));
+      await tester.pump();
+      expect(containerOf(tester).read(currentPageLabelProvider), PageLabel.proxies);
+    });
+
+    testWidgets('does not auto-probe when app is hidden', (tester) async {
+      final core = _MockCore();
+      when(() => core.outboundIp(any())).thenAnswer((_) async => _address());
+      await tester.pumpWidget(
+        TestApp(
+          locale: const Locale('en'),
+          overrides: [
+            appVisibleProvider.overrideWithValue(false),
+            profilesProvider.overrideWithValue(const [_profile]),
+            runTimeProvider.overrideWithBuild((_, _) => null),
+            routeTrackerProvider.overrideWithBuild(
+              (_, _) => const RouteState(
+                coreEpoch: 1,
+                routeVersion: 1,
+                hostEpoch: 1,
+                proxied: false,
+                synced: true,
+                live: true,
+              ),
+            ),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            ipQualityProvider.overrideWith((_, _) async => _residential),
+          ],
+          child: _card(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(commonDuration);
+
+      verifyNever(() => core.outboundIp(any()));
     });
 
     testWidgets('that timed out is shown without a second attempt', (
@@ -653,6 +737,175 @@ void main() {
 
       final toggle = tester.widget<PressRegion>(startButton());
       expect(toggle.onTap, isNull);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('active node chip', () {
+    const groups = [
+      Group(
+        name: 'MESL',
+        type: GroupType.Selector,
+        all: [
+          Proxy(name: 'Fallback', type: 'Fallback'),
+          Proxy(name: '🇸🇬 新加坡 01', type: 'ss'),
+        ],
+      ),
+      Group(
+        name: 'Fallback',
+        type: GroupType.Fallback,
+        now: '🇹🇭 泰国 01',
+        all: [
+          Proxy(name: '🇹🇭 泰国 01', type: 'ss'),
+          Proxy(name: '🇯🇵 日本 01', type: 'ss'),
+        ],
+      ),
+      Group(
+        name: 'GLOBAL',
+        type: GroupType.Selector,
+        all: [
+          Proxy(name: 'MESL', type: 'Selector'),
+          Proxy(name: '🇯🇵 日本 01', type: 'ss'),
+        ],
+      ),
+    ];
+
+    Future<ProviderContainer> pumpWithNode(
+      WidgetTester tester, {
+      List<Profile> profiles = const [
+        Profile(
+          id: 1,
+          autoUpdateDuration: Duration.zero,
+          selectedMap: {'MESL': 'Fallback', 'GLOBAL': '🇯🇵 日本 01'},
+        ),
+      ],
+      List<Group> initialGroups = groups,
+      Mode mode = Mode.rule,
+      DashboardDensity density = DashboardDensity.standard,
+      double? width,
+    }) async {
+      final container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles(profiles)),
+          currentProfileIdProvider.overrideWithBuild(
+            (_, _) => profiles.firstOrNull?.id,
+          ),
+          groupsProvider.overrideWithBuild((_, _) => initialGroups),
+          suspendProvider.overrideWithValue(false),
+          outboundIpProbeProvider.overrideWith(_Ips.new),
+          ipQualityProvider.overrideWith((_, _) async => _residential),
+        ],
+      );
+      addTearDown(container.dispose);
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: mode));
+      globalState.container = container;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            locale: const Locale('zh'),
+            child: _card(density: density, width: width),
+          ),
+        ),
+      );
+      await tester.pump();
+      return container;
+    }
+
+    testWidgets('shows nested rule selection and reacts to mode switches', (
+      tester,
+    ) async {
+      final container = await pumpWithNode(tester);
+      expect(find.text('🇹🇭 泰国 01'), findsOneWidget);
+
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.global));
+      await tester.pump();
+      expect(find.text('🇯🇵 日本 01'), findsOneWidget);
+
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.direct));
+      await tester.pump();
+      expect(find.text('直连'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('updates immediately when selectedMap changes', (tester) async {
+      final container = await pumpWithNode(tester);
+      expect(find.text('🇹🇭 泰国 01'), findsOneWidget);
+
+      container.read(profilesProvider.notifier).put(
+        const Profile(
+          id: 1,
+          autoUpdateDuration: Duration.zero,
+          selectedMap: {'MESL': '🇸🇬 新加坡 01'},
+        ),
+      );
+      await tester.pump();
+      expect(find.text('🇸🇬 新加坡 01'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('hides when there is no profile or no groups', (tester) async {
+      await pumpWithNode(tester, profiles: const [], initialGroups: const []);
+      expect(find.text('🇹🇭 泰国 01'), findsNothing);
+      expect(find.text('直连'), findsNothing);
+
+      await pumpWithNode(tester, initialGroups: const []);
+      expect(find.text('🇹🇭 泰国 01'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('truncates long node name without overflow and hides when narrow', (
+      tester,
+    ) async {
+      const longName = '🇹🇭 泰国曼谷超级无敌非常长测试节点名称 0123456789 ABCDEFG';
+      const longGroups = [
+        Group(
+          name: 'MESL',
+          type: GroupType.Selector,
+          all: [Proxy(name: longName, type: 'ss')],
+        ),
+      ];
+      for (final (density, width) in const [
+        (DashboardDensity.standard, 600.0),
+        (DashboardDensity.mobile, 380.0),
+      ]) {
+        await pumpWithNode(
+          tester,
+          profiles: const [
+            Profile(
+              id: 1,
+              autoUpdateDuration: Duration.zero,
+              selectedMap: {'MESL': longName},
+            ),
+          ],
+          initialGroups: longGroups,
+          density: density,
+          width: width,
+        );
+        expect(find.byTooltip(longName), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+
+      await pumpWithNode(
+        tester,
+        profiles: const [
+          Profile(
+            id: 1,
+            autoUpdateDuration: Duration.zero,
+            selectedMap: {'MESL': longName},
+          ),
+        ],
+        initialGroups: longGroups,
+        density: DashboardDensity.mobile,
+        width: 290,
+      );
+      expect(find.byTooltip(longName), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

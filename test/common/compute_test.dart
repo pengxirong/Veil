@@ -132,6 +132,191 @@ void main() {
       );
       expect(state.proxyName, 'proxy-b');
     });
+
+    test('stops on self-referencing and cyclic groups', () {
+      final selfLoop = [
+        const Group(
+          name: 'loop-a',
+          type: GroupType.Selector,
+          all: [Proxy(name: 'loop-a', type: 'Selector')],
+        ),
+      ];
+      expect(
+        computeRealSelectedProxyState(
+          'loop-a',
+          groups: selfLoop,
+          selectedMap: {'loop-a': 'loop-a'},
+        ).proxyName,
+        'loop-a',
+      );
+
+      final cycle = [
+        const Group(
+          name: 'group-a',
+          type: GroupType.Selector,
+          all: [Proxy(name: 'group-b', type: 'Selector')],
+        ),
+        const Group(
+          name: 'group-b',
+          type: GroupType.Selector,
+          all: [Proxy(name: 'group-a', type: 'Selector')],
+        ),
+      ];
+      expect(
+        computeRealSelectedProxyState(
+          'group-a',
+          groups: cycle,
+          selectedMap: {'group-a': 'group-b', 'group-b': 'group-a'},
+        ).proxyName,
+        'group-b',
+      );
+    });
+  });
+
+  group('resolveActiveNodeName', () {
+    const groups = [
+      Group(
+        name: 'Hidden',
+        type: GroupType.Selector,
+        hidden: true,
+        all: [Proxy(name: 'hidden-node', type: 'ss')],
+      ),
+      Group(
+        name: 'Empty',
+        type: GroupType.Selector,
+      ),
+      Group(
+        name: 'MESL',
+        type: GroupType.Selector,
+        all: [
+          Proxy(name: 'Fallback', type: 'Fallback'),
+          Proxy(name: '🇸🇬 新加坡 01', type: 'ss'),
+        ],
+      ),
+      Group(
+        name: 'Fallback',
+        type: GroupType.Fallback,
+        now: '🇹🇭 泰国 01',
+        all: [
+          Proxy(name: '🇹🇭 泰国 01', type: 'ss'),
+          Proxy(name: '🇯🇵 日本 01', type: 'ss'),
+        ],
+      ),
+      Group(
+        name: 'GLOBAL',
+        type: GroupType.Selector,
+        all: [
+          Proxy(name: 'MESL', type: 'Selector'),
+          Proxy(name: 'DIRECT', type: 'Direct'),
+        ],
+      ),
+    ];
+
+    test('resolves nested rule mode groups to leaf node', () {
+      expect(
+        resolveActiveNodeName(
+          mode: Mode.rule,
+          groups: groups,
+          selectedMap: {'MESL': 'Fallback', 'Hidden': 'hidden-node'},
+          directLabel: 'Direct',
+        ),
+        '🇹🇭 泰国 01',
+      );
+    });
+
+    test('resolves global mode from GLOBAL group', () {
+      expect(
+        resolveActiveNodeName(
+          mode: Mode.global,
+          groups: groups,
+          selectedMap: {'GLOBAL': 'MESL', 'MESL': '🇸🇬 新加坡 01'},
+          directLabel: 'Direct',
+        ),
+        '🇸🇬 新加坡 01',
+      );
+    });
+
+    test('returns directLabel in direct mode', () {
+      expect(
+        resolveActiveNodeName(
+          mode: Mode.direct,
+          groups: groups,
+          selectedMap: {},
+          directLabel: '直连',
+        ),
+        '直连',
+      );
+    });
+
+    test('returns null when groups are empty or GLOBAL is missing', () {
+      expect(
+        resolveActiveNodeName(
+          mode: Mode.rule,
+          groups: const [],
+          selectedMap: const {},
+          directLabel: 'Direct',
+        ),
+        isNull,
+      );
+      expect(
+        resolveActiveNodeName(
+          mode: Mode.global,
+          groups: const [
+            Group(
+              name: 'MESL',
+              type: GroupType.Selector,
+              all: [Proxy(name: 'node-a', type: 'ss')],
+            ),
+          ],
+          selectedMap: const {'MESL': 'node-a'},
+          directLabel: 'Direct',
+        ),
+        isNull,
+      );
+    });
+
+    test('falls back to first visible non-selector group if no selector exists', () {
+      expect(
+        resolveActiveNodeName(
+          mode: Mode.rule,
+          groups: const [
+            Group(
+              name: 'Auto',
+              type: GroupType.URLTest,
+              now: 'auto-leaf',
+              all: [Proxy(name: 'auto-leaf', type: 'ss')],
+            ),
+          ],
+          selectedMap: const {},
+          directLabel: 'Direct',
+        ),
+        'auto-leaf',
+      );
+    });
+
+    test('breaks cycles in rule and global mode safely', () {
+      const cyclic = [
+        Group(
+          name: 'A',
+          type: GroupType.Selector,
+          all: [Proxy(name: 'B', type: 'Selector')],
+        ),
+        Group(
+          name: 'B',
+          type: GroupType.Selector,
+          all: [Proxy(name: 'A', type: 'Selector')],
+        ),
+      ];
+      expect(
+        resolveActiveNodeName(
+          mode: Mode.rule,
+          groups: cyclic,
+          selectedMap: const {'A': 'B', 'B': 'A'},
+          directLabel: 'Direct',
+        ),
+        'B',
+      );
+    });
   });
 
   group('computeProxyDelayState', () {

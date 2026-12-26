@@ -10,6 +10,7 @@ import 'package:fl_clash/providers/ip_quality.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/routed_probe.dart';
+import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
@@ -68,6 +69,11 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
     final hasProfile = ref.watch(
       profilesProvider.select((state) => state.isNotEmpty),
     );
+    final mode = ref.watch(
+      patchClashConfigProvider.select((state) => state.mode),
+    );
+    final groups = ref.watch(groupsProvider);
+    final selectedMap = ref.watch(selectedMapProvider);
     final isStart = ref.watch(isStartProvider);
     final suspended = isStart && ref.watch(suspendProvider);
     final rootAccess =
@@ -79,19 +85,23 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
     final phase = entry.phase;
     final failed = phase == ProbePhase.failed && ipInfo == null;
     final activeFailed = isStart && !suspended && phase == ProbePhase.failed;
-    final idleStopped =
-        !isStart && !suspended && ipInfo == null && !failed && !entry.isLoading;
     final qualityState = ipInfo == null
         ? null
         : ref.watch(ipQualityProvider(ipInfo.ip));
     final quality = qualityState?.value;
     final qualityLoading =
         qualityState != null && quality == null && qualityState.isLoading;
-    final loading = ipInfo == null
-        ? (!failed && !idleStopped)
-        : qualityLoading;
+    final loading = ipInfo == null ? !failed : qualityLoading;
     final metrics = _OutboundMetrics.of(density);
     final appLocalizations = context.appLocalizations;
+    final activeNode = hasProfile
+        ? resolveActiveNodeName(
+            mode: mode,
+            groups: groups,
+            selectedMap: selectedMap,
+            directLabel: appLocalizations.direct,
+          )
+        : null;
     final colorScheme = context.colorScheme;
     final colors = DashboardColors.of(context);
     final (chipLabel, chipTone) = suspended
@@ -168,23 +178,18 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      DashboardCardHeader(
-                        glyph: AppGlyphs.status,
+                      _OutboundHeader(
                         title: appLocalizations.status,
-                        leading: [
-                          DashboardChip(
-                            label: chipLabel,
-                            tone: chipTone,
-                            dot: isStart,
-                          ),
-                        ],
+                        statusLabel: chipLabel,
+                        statusTone: chipTone,
+                        running: isStart,
+                        nodeName: activeNode,
                       ),
                       SizedBox(height: metrics.ipTop),
                       _ExitRow(
                         info: ipInfo,
                         failed: failed,
                         activeFailed: activeFailed,
-                        idleStopped: idleStopped,
                         loading: loading,
                         checking: phase == ProbePhase.probing || qualityLoading,
                         onRefresh: () => _refresh(ipInfo?.ip),
@@ -224,6 +229,146 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+const _minNodeChipWidth = 56.0;
+
+class _OutboundHeader extends StatelessWidget {
+  const _OutboundHeader({
+    required this.title,
+    required this.statusLabel,
+    required this.statusTone,
+    required this.running,
+    required this.nodeName,
+  });
+
+  final String title;
+  final String statusLabel;
+  final DashboardChipTone statusTone;
+  final bool running;
+  final String? nodeName;
+
+  @override
+  Widget build(BuildContext context) {
+    final node = nodeName;
+    if (node == null || node.isEmpty) {
+      return DashboardCardHeader(
+        glyph: AppGlyphs.status,
+        title: title,
+        leading: [
+          DashboardChip(label: statusLabel, tone: statusTone, dot: running),
+        ],
+      );
+    }
+    final mobile = !DashboardDensityScope.of(context).isDesktop;
+    final scale = DashboardDensityScope.scaleOf(context);
+    final textScale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
+    final titleStyle = mobile
+        ? DashboardText.mobileCardTitle(context)
+        : DashboardText.cardTitle(context);
+    final chipStyle = AppTextStyle.caption1
+        .of(context, emphasized: true)
+        .toTabular;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final titleWidth =
+            globalState.measure
+                .computeTextSize(Text(title, style: titleStyle))
+                .width *
+            textScale;
+        final chipTextWidth =
+            globalState.measure
+                .computeTextSize(Text(statusLabel, style: chipStyle))
+                .width *
+            textScale;
+        final leftWidth =
+            DashboardCardHeader.glyphSize +
+            8 +
+            titleWidth +
+            8 +
+            20 +
+            (running ? 12 : 0) +
+            chipTextWidth +
+            8;
+        final remaining = constraints.maxWidth - 8 - leftWidth;
+        if (remaining < _minNodeChipWidth) {
+          return DashboardCardHeader(
+            glyph: AppGlyphs.status,
+            title: title,
+            leading: [
+              DashboardChip(
+                label: statusLabel,
+                tone: statusTone,
+                dot: running,
+              ),
+            ],
+          );
+        }
+        return SizedBox(
+          height: (mobile ? 26 : DashboardCardHeader.height) * scale,
+          child: Row(
+            spacing: 8,
+            children: [
+              GlyphIcon(
+                AppGlyphs.status,
+                size: DashboardCardHeader.glyphSize,
+                color: context.colorScheme.onSurfaceVariant,
+              ),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: titleStyle,
+              ),
+              DashboardChip(label: statusLabel, tone: statusTone, dot: running),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: _SelectedNodeChip(label: node),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SelectedNodeChip extends StatelessWidget {
+  const _SelectedNodeChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = context.colorScheme.onSurfaceVariant;
+    final background = DashboardColors.of(context).tone;
+    return Tooltip(
+      message: label,
+      child: Container(
+        height: 24,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: ShapeDecoration(color: background, shape: AppShape.full),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: EmojiText(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyle.caption1
+                    .of(context, emphasized: true)
+                    .toTabular
+                    .copyWith(color: foreground),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -304,7 +449,6 @@ class _ExitRow extends StatelessWidget {
     required this.info,
     required this.failed,
     required this.activeFailed,
-    required this.idleStopped,
     required this.loading,
     required this.checking,
     required this.onRefresh,
@@ -318,7 +462,6 @@ class _ExitRow extends StatelessWidget {
   final IpInfo? info;
   final bool failed;
   final bool activeFailed;
-  final bool idleStopped;
   final bool loading;
   final bool checking;
   final VoidCallback onRefresh;
@@ -358,13 +501,6 @@ class _ExitRow extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: style.copyWith(color: colorScheme.error),
-          )
-        : idleStopped
-        ? Text(
-            appLocalizations.notRunning,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: style.copyWith(color: colorScheme.onSurfaceVariant),
           )
         : SkeletonText(width: 140, style: style);
     return Row(
@@ -418,8 +554,6 @@ class _ExitRow extends StatelessWidget {
                     ],
                   ),
                 )
-              else if (idleStopped)
-                SizedBox(height: _chipHeight(large))
               else
                 _IpChips(quality: quality, loading: loading, large: large),
             ],
