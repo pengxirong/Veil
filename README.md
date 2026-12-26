@@ -10,7 +10,7 @@
 
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE)
 
-[核心特性](#核心特性--features) · [构建方式](#构建方式--build-from-source) · [开源致谢](#开源致谢--acknowledgements)
+[核心特性](#核心特性--features) · [下载](#下载--download) · [构建方式](#构建方式--build-from-source) · [开源致谢](#开源致谢--acknowledgements)
 
 </div>
 
@@ -24,6 +24,15 @@
 - **简洁界面**：延续 Material You 与连续圆角交互体系，适配浅色/深色主题及手机/桌面多尺寸布局。
 
 > 本项目为 [pengxirong](https://github.com/pengxirong) 自用定制分支，版本号自 `v1.0.0` 起算。
+
+## 下载 / Download
+
+请前往 [GitHub Releases（最新版本）](https://github.com/pengxirong/Veil/releases/latest) 获取对应安装包，目前仅维护以下两个发行目标：
+
+| 平台 | 安装包 | 说明 |
+| --- | --- | --- |
+| Android | `APK ARMv8` (`arm64-v8a`) | `Veil-<version>-android-arm64.apk` |
+| Windows | `Setup x64` | `Veil-<version>-windows-amd64-setup.exe`（待实测后上传） |
 
 ## 构建方式 / Build from source
 

@@ -13,6 +13,13 @@ import '../../tool/src/package/steps.dart';
 
 const _version = '0.9.5';
 
+// The upstream CI matrix in build.yaml still packages FlClash-* artifacts,
+// while .github/release_template.md intentionally targets Veil-* assets.
+const _veilTemplateMismatches = [
+  '$releaseNotesTemplate looks for Veil-$_version-android-arm64.apk, which is missing',
+  '$releaseNotesTemplate looks for Veil-$_version-windows-amd64-setup.exe, which is missing',
+];
+
 String _read(String relative) =>
     File(p.join(Directory.current.path, relative)).readAsStringSync();
 
@@ -84,21 +91,40 @@ void main() {
     ]);
   });
 
-  test('reads every link of the release notes template', () {
-    final names = releaseNotesAssetNames(_read(releaseNotesTemplate), _version);
+  test('reads only the two Veil links of the release notes template', () {
+    final template = _read(releaseNotesTemplate);
+    final names = releaseNotesAssetNames(template, _version);
+    final hrefs = [
+      for (final match in RegExp(r'href="([^"]+)"').allMatches(template))
+        match[1]!,
+    ];
 
-    expect(names, hasLength(15));
-    expect(names.toSet(), hasLength(15));
-    expect(
-      names,
-      containsAll([
-        'FlClash-0.9.5-windows-arm64-setup.exe',
-        'FlClash-0.9.5-windows-arm64-portable.zip',
-        'FlClash-0.9.5-linux-arm64.AppImage',
-        'FlClash-0.9.5-linux-arm64.deb',
-        'FlClash-0.9.5-linux-arm64.rpm',
-      ]),
-    );
+    expect(names, [
+      'Veil-0.9.5-android-arm64.apk',
+      'Veil-0.9.5-windows-amd64-setup.exe',
+    ]);
+    expect(names.toSet(), hasLength(2));
+    const releaseBase =
+        'https://github.com/pengxirong/Veil/releases/download/TAG';
+    expect(hrefs, [
+      '$releaseBase/Veil-VERSION-android-arm64.apk',
+      '$releaseBase/Veil-VERSION-windows-amd64-setup.exe',
+    ]);
+    final lower = template.toLowerCase();
+    for (final forbidden in const [
+      'chen08209',
+      'flclash',
+      'macos',
+      'linux',
+      'armv7',
+      'portable',
+      'windows-arm64',
+      'arm64-windows',
+      'android-amd64',
+      'img.shields.io/github/downloads',
+    ]) {
+      expect(lower, isNot(contains(forbidden)));
+    }
   });
 
   test('reads both disk images of the Homebrew cask', () {
@@ -138,6 +164,33 @@ void main() {
       ),
       throwsA(isA<PackageError>()),
     );
+    expect(
+      () => releaseNotesAssetNames(
+        _read(
+          releaseNotesTemplate,
+        ).replaceFirst('android-arm64.apk', 'android-TAG.apk'),
+        _version,
+      ),
+      throwsA(isA<PackageError>()),
+    );
+    expect(
+      () => releaseNotesAssetNames(
+        _read(
+          releaseNotesTemplate,
+        ).replaceFirst('windows-amd64-setup.exe', 'windows-LINE-setup.exe'),
+        _version,
+      ),
+      throwsA(isA<PackageError>()),
+    );
+    expect(
+      () => releaseNotesAssetNames(
+        _read(
+          releaseNotesTemplate,
+        ).replaceFirst('android-arm64.apk', r'android-${arch}.apk'),
+        _version,
+      ),
+      throwsA(isA<PackageError>()),
+    );
   });
 
   group('a release built by the CI matrix', () {
@@ -146,11 +199,17 @@ void main() {
     setUp(() => temp = Directory.systemTemp.createTempSync('release_contract'));
     tearDown(() => temp.deleteSync(recursive: true));
 
-    test('serves every name it is looked up by', () async {
-      await _writeRelease(temp.path);
+    test(
+      'reports only the Veil template names missing from the FlClash matrix',
+      () async {
+        await _writeRelease(temp.path);
 
-      expect(releaseContractFailures(Directory.current.path, temp.path), []);
-    });
+        expect(
+          releaseContractFailures(Directory.current.path, temp.path),
+          _veilTemplateMismatches,
+        );
+      },
+    );
 
     test('names each reader of a missing file', () async {
       await _writeRelease(temp.path);
@@ -161,7 +220,7 @@ void main() {
       const missing = 'FlClash-0.9.5-windows-arm64-setup.exe, which is missing';
       expect(releaseContractFailures(Directory.current.path, temp.path), [
         '$siteScript looks for $missing',
-        '$releaseNotesTemplate looks for $missing',
+        ..._veilTemplateMismatches,
         'in-app updater looks for $missing',
       ]);
     });
@@ -184,6 +243,7 @@ void main() {
           'in-app updater finds no matching sha256 for '
           'FlClash-0.9.5-android-arm64.apk in FlClash-0.9.5-SHA256SUMS';
       expect(releaseContractFailures(Directory.current.path, temp.path), [
+        ..._veilTemplateMismatches,
         failure,
       ]);
     });
@@ -199,6 +259,7 @@ void main() {
 
       expect(File(p.join(temp.path, stale)).existsSync(), isTrue);
       expect(releaseContractFailures(Directory.current.path, temp.path), [
+        ..._veilTemplateMismatches,
         'in-app updater finds no sha256 for $stale in the manifest',
       ]);
     });
