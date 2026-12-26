@@ -396,14 +396,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get project => 'プロジェクト';
 
   @override
+  String get author => '作者';
+
+  @override
   String get core => 'コア';
 
   @override
   String get tabAnimation => 'タブアニメーション';
 
   @override
-  String get desc =>
-      'ClashMetaベースのマルチプラットフォーム対応プロキシクライアント。シンプルで使いやすく、オープンソースで広告もありません。';
+  String get desc => 'ClashMeta をベースにした、クリーンでプライバシー重視のマルチプラットフォームプロキシクライアント。';
 
   @override
   String get startVpn => 'VPNを起動しています…';

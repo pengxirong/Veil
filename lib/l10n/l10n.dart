@@ -861,6 +861,12 @@ abstract class AppLocalizations {
   /// **'Project'**
   String get project;
 
+  /// No description provided for @author.
+  ///
+  /// In en, this message translates to:
+  /// **'Author'**
+  String get author;
+
   /// No description provided for @core.
   ///
   /// In en, this message translates to:
@@ -876,7 +882,7 @@ abstract class AppLocalizations {
   /// No description provided for @desc.
   ///
   /// In en, this message translates to:
-  /// **'A multi-platform proxy client based on ClashMeta, simple and easy to use, open-source and ad-free.'**
+  /// **'A clean, privacy-focused multi-platform proxy client based on ClashMeta.'**
   String get desc;
 
   /// No description provided for @startVpn.

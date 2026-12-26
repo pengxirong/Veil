@@ -416,6 +416,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get project => 'Proyecto';
 
   @override
+  String get author => 'Autor';
+
+  @override
   String get core => 'Núcleo';
 
   @override
@@ -423,7 +426,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get desc =>
-      'Un cliente proxy multiplataforma basado en ClashMeta, sencillo de usar, de código abierto y sin anuncios.';
+      'Un cliente proxy multiplataforma basado en ClashMeta, limpio y centrado en la privacidad.';
 
   @override
   String get startVpn => 'Iniciando VPN…';

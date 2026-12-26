@@ -394,13 +394,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get project => '项目';
 
   @override
+  String get author => '作者';
+
+  @override
   String get core => '内核';
 
   @override
   String get tabAnimation => '选项卡动画';
 
   @override
-  String get desc => '基于ClashMeta的多平台代理客户端，简单易用，开源无广告。';
+  String get desc => '基于 ClashMeta 内核定制的多平台防泄露代理客户端，纯净克制、零后台轮询。';
 
   @override
   String get startVpn => '正在启动VPN…';

@@ -252,8 +252,17 @@ void main() {
     );
     await tester.pump();
 
+    final l10n = currentAppLocalizations;
     expect(find.byType(AboutView), findsOneWidget);
-    expect(find.text('Telegram'), findsOneWidget);
+    expect(find.text(l10n.project), findsOneWidget);
+    expect(find.text('github.com/pengxirong/Veil'), findsOneWidget);
+    expect(find.text(l10n.author), findsOneWidget);
+    expect(find.text('github.com/pengxirong'), findsOneWidget);
+    expect(find.text(l10n.core), findsOneWidget);
+    expect(find.text('github.com/MetaCubeX/mihomo'), findsOneWidget);
+    expect(find.text('Telegram'), findsNothing);
+    expect(find.text('June2'), findsNothing);
+    expect(find.text('Arue'), findsNothing);
     final hero = find.byWidgetPredicate(
       (widget) => widget.runtimeType.toString() == '_AboutHero',
     );

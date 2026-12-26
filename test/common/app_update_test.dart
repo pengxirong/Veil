@@ -109,6 +109,11 @@ void main() {
     );
   });
 
+  test('installedVersionLabel formats release version 1.0.0', () {
+    expect(installedVersionLabel('1.0.0', builtTag: ''), 'v1.0.0');
+    expect(installedVersionLabel('1.0.0', builtTag: 'v1.0.0'), 'v1.0.0');
+  });
+
   test('windowsUpdateArguments installs silently on behalf of a pid', () {
     final arguments = windowsUpdateArguments(4242).split(' ');
 

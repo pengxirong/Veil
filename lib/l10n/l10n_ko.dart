@@ -395,14 +395,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get project => '프로젝트';
 
   @override
+  String get author => '작성자';
+
+  @override
   String get core => '코어';
 
   @override
   String get tabAnimation => '탭 애니메이션';
 
   @override
-  String get desc =>
-      'ClashMeta 기반의 멀티 플랫폼 프록시 클라이언트로, 간편하게 사용할 수 있으며 오픈 소스이고 광고가 없습니다.';
+  String get desc => 'ClashMeta 기반의 깔끔하고 개인정보 보호에 중점을 둔 멀티 플랫폼 프록시 클라이언트입니다.';
 
   @override
   String get startVpn => 'VPN 시작 중…';
