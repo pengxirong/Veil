@@ -44,7 +44,8 @@ void main() {
       setGlobalUa('');
 
       expect(globalState.ua, _packageInfo.ua);
-      expect(globalState.ua, contains('$appUserAgentName/v1.2.3'));
+      expect(globalState.ua, startsWith('FlClash/v1.2.3 '));
+      expect(globalState.ua, contains('clash-verge'));
     });
 
     test('prefers the configured global user agent', () {

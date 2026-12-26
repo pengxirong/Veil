@@ -10,7 +10,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:flutter/widgets.dart';
 
 const appName = 'Veil';
-const appUserAgentName = 'FlClashMod';
+const appUserAgentName = 'FlClash';
 const defaultTunDevice = 'FlClashMod';
 const appHelperService = 'FlClashModHelperService';
 const coreManifestName = 'manifest.json';
