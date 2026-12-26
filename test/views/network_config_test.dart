@@ -131,6 +131,8 @@ void main() {
 
   group('option pickers', () {
     testWidgets('the stack picker writes the chosen tun stack', (tester) async {
+      addTearDown(() => debugDefaultTunIsAndroid = null);
+      debugDefaultTunIsAndroid = false;
       await pumpItem(tester, const TunStackItem());
       final initial = container.read(patchClashConfigProvider).tun.stack;
       expect(initial, TunStack.mixed);
@@ -297,6 +299,8 @@ void main() {
     testWidgets('TCP congestion control shows only for mips stack', (
       tester,
     ) async {
+      addTearDown(() => debugDefaultTunIsAndroid = null);
+      debugDefaultTunIsAndroid = false;
       await pumpItem(
         tester,
         const TunSection(isDesktop: false, isLinux: false, isWindows: false),
@@ -321,6 +325,69 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(l.congestionController), findsNothing);
       }
+    });
+
+    testWidgets('Android defaults to mips with cubic congestion control visible', (
+      tester,
+    ) async {
+      addTearDown(() => debugDefaultTunIsAndroid = null);
+      debugDefaultTunIsAndroid = true;
+
+      final androidContainer = ProviderContainer(
+        overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+      );
+      addTearDown(androidContainer.dispose);
+      final prevContainer = globalState.container;
+      globalState.container = androidContainer;
+      addTearDown(() => globalState.container = prevContainer);
+      androidContainer.read(viewSizeProvider.notifier).value = const Size(
+        1200,
+        1000,
+      );
+
+      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: androidContainer,
+          child: TestApp(
+            child: HostScaffold(
+              body: ListView(
+                children: const [
+                  TunStackItem(),
+                  TunSection(isDesktop: false, isLinux: false, isWindows: false),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final l = currentAppLocalizations;
+      expect(
+        androidContainer.read(patchClashConfigProvider).tun.stack,
+        TunStack.mips,
+      );
+      expect(find.text('mips'), findsOneWidget);
+      expect(find.text(l.congestionController), findsOneWidget);
+      expect(find.text('cubic'), findsOneWidget);
+
+      androidContainer
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith.tun(stack: TunStack.mixed));
+      await tester.pumpAndSettle();
+      expect(find.text(l.congestionController), findsNothing);
+
+      androidContainer
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith.tun(stack: TunStack.mips));
+      await tester.pumpAndSettle();
+      expect(find.text(l.congestionController), findsOneWidget);
+      expect(find.text('cubic'), findsOneWidget);
     });
 
     testWidgets('a number shows the core default and resets to it', (

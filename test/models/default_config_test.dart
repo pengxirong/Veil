@@ -47,10 +47,17 @@ void main() {
       expect(vpn.systemProxy, false);
       expect(vpn.allowBypass, false);
       expect(vpn.dnsHijacking, true);
-      expect(tun.stack, TunStack.mixed);
+      expect(tun.stack, platformDefaultTunStack);
+      expect(defaultTunStackFor(isAndroid: true), TunStack.mips);
+      expect(defaultTunStackFor(isAndroid: false), TunStack.mixed);
+      expect(
+        platformDefaultTunStack,
+        Platform.isAndroid ? TunStack.mips : TunStack.mixed,
+      );
       expect(defaultTunMtu, 1500);
       expect(tun.mtu, 1500);
       expect(defaultProfileTun.mtu, 1500);
+      expect(patch.tunOverrideKeys, isEmpty);
 
       // Unchanged General defaults.
       expect(appUserAgentName, 'FlClash');
@@ -91,9 +98,11 @@ void main() {
       const patchConst = PatchClashConfig();
       final patchFromEmpty = PatchClashConfig.fromJson(const {});
       final patchFromNull = PatchClashConfig.safeFormJson(null);
-      expect(patchFromEmpty, patchConst);
-      expect(patchFromNull, patchConst);
-      expect(patchFromEmpty, defaultClashConfig);
+      expect(patchFromEmpty, platformDefaultClashConfig);
+      expect(patchFromNull, platformDefaultClashConfig);
+      if (!Platform.isAndroid) {
+        expect(patchFromEmpty, defaultClashConfig);
+      }
       expect(
         PatchClashConfig.fromJson(
           jsonDecode(jsonEncode(patchConst.toJson())) as Map<String, Object?>,
@@ -128,8 +137,8 @@ void main() {
       const tunConst = Tun();
       final tunFromEmpty = Tun.fromJson(const {});
       final tunFromNull = Tun.safeFormJson(null);
-      expect(tunFromEmpty, tunConst);
-      expect(tunFromNull, tunConst);
+      expect(tunFromEmpty, platformDefaultTun);
+      expect(tunFromNull, platformDefaultTun);
       expect(
         Tun.fromJson(
           jsonDecode(jsonEncode(tunConst.toJson())) as Map<String, Object?>,
@@ -249,7 +258,220 @@ void main() {
     test('null and non-positive tun fields fall back to factory defaults', () {
       expect(Tun.fromJson({'mtu': -1}).mtu, 1500);
       expect(Tun.fromJson({'mtu': null}).mtu, 1500);
-      expect(Tun.fromJson({'stack': null}).stack, TunStack.mixed);
+      expect(Tun.fromJson({'stack': null}).stack, platformDefaultTunStack);
+    });
+
+    test('platform default TUN stack splits Android and non-Android paths', () {
+      addTearDown(() => debugDefaultTunIsAndroid = null);
+
+      for (final (isAndroid, expected) in const [
+        (true, TunStack.mips),
+        (false, TunStack.mixed),
+      ]) {
+        debugDefaultTunIsAndroid = isAndroid;
+        final reason = 'isAndroid=$isAndroid';
+
+        expect(platformDefaultTunStack, expected, reason: reason);
+        expect(defaultTunFor(isAndroid: isAndroid).stack, expected);
+        expect(
+          defaultTunFor(isAndroid: isAndroid).congestionController,
+          'cubic',
+        );
+        expect(
+          defaultClashConfigFor(isAndroid: isAndroid).tun.stack,
+          expected,
+        );
+
+        final fresh = Config.realFromJson(null);
+        expect(fresh.patchClashConfig.tun.stack, expected, reason: reason);
+        expect(
+          fresh.patchClashConfig.tun.congestionController,
+          'cubic',
+          reason: reason,
+        );
+        expect(fresh.patchClashConfig.tun.mtu, 1500, reason: reason);
+        expect(fresh.patchClashConfig.tunOverrideKeys, isEmpty, reason: reason);
+        expect(fresh.vpnProps.systemProxy, false, reason: reason);
+        expect(fresh.vpnProps.allowBypass, false, reason: reason);
+        expect(fresh.vpnProps.dnsHijacking, true, reason: reason);
+        expect(fresh.networkProps.bypassPrivateRoute, false, reason: reason);
+        expect(fresh.networkProps.systemProxy, true, reason: reason);
+        expect(fresh.appSettingProps.delayTestTimeout, 2000, reason: reason);
+        expect(
+          fresh.patchClashConfig.generalOverrideKeys,
+          defaultGeneralOverrideKeys,
+          reason: reason,
+        );
+        expect(
+          fresh.appSettingProps.dashboardWidgets,
+          defaultDashboardWidgets,
+          reason: reason,
+        );
+        expect(defaultTunDevice, 'FlClashMod');
+        expect(
+          Config.realFromJson(
+            jsonDecode(jsonEncode(fresh.toJson())) as Map<String, Object?>,
+          ),
+          fresh,
+          reason: reason,
+        );
+
+        final missingConfigs = <Config>[
+          Config.fromJson(const {}),
+          Config.strictFromJson(const {}),
+          Config.realFromJson(const {}),
+          Config.fromJson(const {'patchClashConfig': null}),
+          Config.fromJson(const {'patchClashConfig': 'invalid'}),
+          Config.fromJson(const {
+            'patchClashConfig': {'tun': null},
+          }),
+          Config.fromJson(const {
+            'patchClashConfig': {'tun': <String, Object?>{}},
+          }),
+          Config.fromJson(const {
+            'patchClashConfig': {
+              'tun': {'stack': null},
+            },
+          }),
+          Config.fromJson(const {
+            'patchClashConfig': {
+              'tun': {'stack': 'future'},
+            },
+          }),
+          Config.fromJson(const {
+            'patchClashConfig': {'tun': 'invalid'},
+          }),
+          Config.fromJson(const {
+            'patchClashConfig': {'mixed-port': 7891, 'tun': 'invalid'},
+          }),
+          Config.fromJson(const {
+            'patchClashConfig': {
+              'tun': {'stack': 123},
+            },
+          }),
+        ];
+        for (final config in missingConfigs) {
+          expect(config.patchClashConfig.tun.stack, expected, reason: reason);
+          expect(
+            config.patchClashConfig.tun.congestionController,
+            'cubic',
+            reason: reason,
+          );
+          expect(config.patchClashConfig.tun.mtu, 1500, reason: reason);
+          expect(
+            config.patchClashConfig.tunOverrideKeys,
+            isEmpty,
+            reason: reason,
+          );
+        }
+
+        final migrated = Config.fromJson(const {
+          'overrideDns': false,
+          'appSettingProps': {'testUrl': 'https://legacy.example/204'},
+          'networkProps': {'routeMode': 'bypassPrivate'},
+        });
+        expect(migrated.networkProps.bypassPrivateRoute, true, reason: reason);
+        expect(migrated.patchClashConfig.dnsOverrideKeys, isEmpty);
+        expect(
+          migrated.patchClashConfig.testUrl,
+          'https://legacy.example/204',
+        );
+        expect(migrated.patchClashConfig.tun.stack, expected, reason: reason);
+
+        final missingPatches = <PatchClashConfig>[
+          PatchClashConfig.fromJson(const {}),
+          PatchClashConfig.fromJson(const {'tun': null}),
+          PatchClashConfig.fromJson(const {'tun': <String, Object?>{}}),
+          PatchClashConfig.fromJson(const {
+            'tun': {'stack': null},
+          }),
+          PatchClashConfig.safeFormJson(null),
+          PatchClashConfig.safeFormJson(const {'tun': 'invalid'}),
+        ];
+        for (final patch in missingPatches) {
+          expect(patch.tun.stack, expected, reason: reason);
+          expect(patch.tun.congestionController, 'cubic', reason: reason);
+        }
+
+        expect(
+          PatchClashConfig.fromJson(const {
+            'tun': {'stack': 'gvisor'},
+          }).setupOnly.tun.stack,
+          expected,
+          reason: reason,
+        );
+
+        final missingTuns = <Tun>[
+          Tun.fromJson(const {}),
+          Tun.fromJson(const {'stack': null}),
+          Tun.safeFormJson(null),
+          Tun.safeFormJson(const {'stack': 'future'}),
+          Tun.safeFormJson(const {'stack': 123}),
+        ];
+        for (final tun in missingTuns) {
+          expect(tun.stack, expected, reason: reason);
+          expect(tun.congestionController, 'cubic', reason: reason);
+        }
+        expect(
+          Tun.fromJson(const {'stack': null, 'mtu': 1400}),
+          Tun(stack: expected, mtu: 1400),
+          reason: reason,
+        );
+        expect(
+          Tun.fromJson(const {'congestion-controller': null})
+              .congestionController,
+          'cubic',
+          reason: reason,
+        );
+        expect(
+          Tun.fromJson(const {'congestion-controller': ''})
+              .congestionController,
+          'cubic',
+          reason: reason,
+        );
+        for (final badStack in const <Object?>['future', 123, '', 'MIPS']) {
+          expect(
+            () => Tun.fromJson({'stack': badStack}),
+            throwsA(anything),
+            reason: '$reason badStack=$badStack',
+          );
+        }
+        expect(
+          () => PatchClashConfig.fromJson(const {'tun': 'invalid'}),
+          throwsA(anything),
+          reason: reason,
+        );
+        expect(
+          () => Config.strictFromJson(const {'patchClashConfig': 'invalid'}),
+          throwsA(anything),
+          reason: reason,
+        );
+
+        for (final stack in TunStack.values) {
+          expect(
+            Tun.fromJson({'stack': stack.name}).stack,
+            stack,
+            reason: '$reason explicit ${stack.name}',
+          );
+          expect(
+            PatchClashConfig.fromJson({
+              'tun': {'stack': stack.name},
+            }).tun.stack,
+            stack,
+            reason: '$reason explicit ${stack.name}',
+          );
+          expect(
+            Config.realFromJson({
+              'themeProps': const ThemeProps().toJson(),
+              'patchClashConfig': {
+                'tun': {'stack': stack.name},
+              },
+            }).patchClashConfig.tun.stack,
+            stack,
+            reason: '$reason explicit ${stack.name}',
+          );
+        }
+      }
     });
 
     test('default dashboard shows the 5 pinned cards per platform and keeps the rest addable', () {

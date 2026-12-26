@@ -543,7 +543,11 @@ abstract class Config with _$Config {
 
   factory Config.strictFromJson(Map<String, Object?> json) =>
       _withLegacyOverrideDns(
-        _$ConfigFromJson(_withLegacyTestUrl(_withLegacyRouteMode(json))),
+        _$ConfigFromJson(
+          _withPlatformDefaultPatchClashConfig(
+            _withLegacyTestUrl(_withLegacyRouteMode(json)),
+          ),
+        ),
         json,
       );
 
@@ -556,11 +560,18 @@ abstract class Config with _$Config {
           dashboardWidgets: platformDefaultDashboardWidgets,
         ),
         networkProps: NetworkProps(bypassDomain: platformDefaultBypassDomain),
+        patchClashConfig: platformDefaultClashConfig,
       );
     }
     return Config.fromJson(json);
   }
 }
+
+Map<String, Object?> _withPlatformDefaultPatchClashConfig(
+  Map<String, Object?> json,
+) => json['patchClashConfig'] == null
+    ? {...json, 'patchClashConfig': const <String, Object?>{}}
+    : json;
 
 const _legacyOverrideDnsKey = 'overrideDns';
 

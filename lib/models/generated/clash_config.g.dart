@@ -274,7 +274,9 @@ Map<String, dynamic> _$SnifferConfigToJson(_SnifferConfig instance) =>
 _Tun _$TunFromJson(Map<String, dynamic> json) => _Tun(
   enable: json['enable'] as bool? ?? false,
   device: json['device'] as String? ?? defaultTunDevice,
-  stack: $enumDecodeNullable(_$TunStackEnumMap, json['stack']) ?? TunStack.mixed,
+  stack:
+      $enumDecodeNullable(_$TunStackEnumMap, _readTunStack(json, 'stack')) ??
+      TunStack.mixed,
   routeAddress:
       (json['route-address'] as List<dynamic>?)
           ?.map((e) => e as String)

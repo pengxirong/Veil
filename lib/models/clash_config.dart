@@ -12,6 +12,29 @@ part 'generated/clash_config.g.dart';
 const defaultClashConfig = PatchClashConfig();
 
 const defaultTun = Tun();
+
+@visibleForTesting
+bool? debugDefaultTunIsAndroid;
+
+bool get _defaultTunIsAndroid => debugDefaultTunIsAndroid ?? system.isAndroid;
+
+TunStack defaultTunStackFor({required bool isAndroid}) =>
+    isAndroid ? TunStack.mips : TunStack.mixed;
+
+TunStack get platformDefaultTunStack =>
+    defaultTunStackFor(isAndroid: _defaultTunIsAndroid);
+
+Tun defaultTunFor({required bool isAndroid}) =>
+    Tun(stack: defaultTunStackFor(isAndroid: isAndroid));
+
+Tun get platformDefaultTun => defaultTunFor(isAndroid: _defaultTunIsAndroid);
+
+PatchClashConfig defaultClashConfigFor({required bool isAndroid}) =>
+    PatchClashConfig(tun: defaultTunFor(isAndroid: isAndroid));
+
+PatchClashConfig get platformDefaultClashConfig =>
+    defaultClashConfigFor(isAndroid: _defaultTunIsAndroid);
+
 const defaultDns = Dns();
 const defaultNtp = Ntp();
 const defaultSniffer = Sniffer();
@@ -1143,7 +1166,7 @@ abstract class Tun with _$Tun {
   const factory Tun({
     @Default(false) bool enable,
     @Default(defaultTunDevice) String device,
-    @Default(TunStack.mixed) TunStack stack,
+    @JsonKey(readValue: _readTunStack) @Default(TunStack.mixed) TunStack stack,
     @JsonKey(name: 'route-address') @Default([]) List<String> routeAddress,
     @JsonKey(fromJson: _mtuFromJson) @Default(defaultTunMtu) int mtu,
     @JsonKey(
@@ -1161,11 +1184,14 @@ abstract class Tun with _$Tun {
 
   factory Tun.safeFormJson(Map<String, Object?>? json) {
     if (json == null) {
-      return defaultTun;
+      return platformDefaultTun;
     }
     return decodeSalvaging('tun config', json, Tun.fromJson);
   }
 }
+
+Object? _readTunStack(Map<dynamic, dynamic> json, String key) =>
+    json[key] ?? platformDefaultTunStack.name;
 
 bool isUsableMixedPort(int port) => port > 0 && port <= 65535;
 
@@ -2213,18 +2239,23 @@ abstract class PatchClashConfig with _$PatchClashConfig {
 
   factory PatchClashConfig.fromJson(Map<String, Object?> json) =>
       _$PatchClashConfigFromJson(
-        _withLegacyGeneralOverrideKeys(
-          _withLegacyTunOverride(_withLegacyDnsOverrideKeys(json)),
+        _withPlatformDefaultTun(
+          _withLegacyGeneralOverrideKeys(
+            _withLegacyTunOverride(_withLegacyDnsOverrideKeys(json)),
+          ),
         ),
       );
 
   factory PatchClashConfig.safeFormJson(Map<String, Object?>? json) {
     if (json == null) {
-      return defaultClashConfig;
+      return platformDefaultClashConfig;
     }
     return decodeSalvaging('clash config', json, PatchClashConfig.fromJson);
   }
 }
+
+Map<String, Object?> _withPlatformDefaultTun(Map<String, Object?> json) =>
+    json['tun'] == null ? {...json, 'tun': const <String, Object?>{}} : json;
 
 /// Written over every profile's `mitm` section, so only the app turns it on.
 @freezed
@@ -2406,7 +2437,7 @@ extension PatchClashConfigExt on PatchClashConfig {
   /// Resets every field [toUpdateParams] patches live, leaving what only a
   /// full setup hands the Core.
   PatchClashConfig get setupOnly => copyWith(
-    tun: defaultClashConfig.tun,
+    tun: platformDefaultTun,
     mixedPort: defaultClashConfig.mixedPort,
     allowLan: defaultClashConfig.allowLan,
     findProcessMode: defaultClashConfig.findProcessMode,

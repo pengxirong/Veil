@@ -1293,10 +1293,29 @@ void main() {
       expect(config.patchClashConfig.mixedPort, 7891);
       expect(config.patchClashConfig.mode, Mode.rule);
       expect(config.patchClashConfig.tun.enable, true);
-      expect(config.patchClashConfig.tun.stack, TunStack.mixed);
+      expect(config.patchClashConfig.tun.stack, platformDefaultTunStack);
       expect(config.hotKeyActions, [
         const HotKeyAction(action: HotAction.mode, key: 1),
       ]);
+    });
+
+    test('salvaging an unknown tun stack uses the platform default', () {
+      addTearDown(() => debugDefaultTunIsAndroid = null);
+
+      for (final (isAndroid, expected) in const [
+        (true, TunStack.mips),
+        (false, TunStack.mixed),
+      ]) {
+        debugDefaultTunIsAndroid = isAndroid;
+        final config = Config.fromJson(const {
+          'patchClashConfig': {
+            'tun': {'enable': true, 'stack': 'future'},
+          },
+        });
+        expect(config.patchClashConfig.tun.enable, true);
+        expect(config.patchClashConfig.tun.stack, expected);
+        expect(config.patchClashConfig.tun.congestionController, 'cubic');
+      }
     });
 
     test('realFromJson handles null', () {

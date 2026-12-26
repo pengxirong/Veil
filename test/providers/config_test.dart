@@ -194,7 +194,7 @@ void main() {
       expect(config.networkProps.systemProxy, true);
       expect(config.currentProfileId, null);
       expect(config.hotKeyActions, isEmpty);
-      expect(config.patchClashConfig, const PatchClashConfig());
+      expect(config.patchClashConfig, platformDefaultClashConfig);
       expect(config.excludeSSIDs, isEmpty);
     });
 
