@@ -1,0 +1,37 @@
+# FlClash Mod 分阶段实施与验收看板（ROADMAP）
+
+- **代码仓库**：当前工作区根目录（分支 `mod-main`，基于 `concord-net/FlClash v0.9.5` commit `deba70d`）
+- **开发模式**：单对话总控 + 干净阶段执行对话 + 总控独立二次复测 + Git 原子锚点
+
+---
+
+## 阶段进度总览
+
+| 阶段 | 目标与交付范围 | 状态 | Git 锚点 | 执行对话 |
+| :--- | :--- | :--- | :--- | :--- |
+| **阶段 0** | 拉取 `v0.9.5` + 子模块、安装 Rust 工具链、冻结三文规范与基准锚点 | **进行中** | *(待封存)* | 总控对话 |
+| **阶段 1** | 双端改名改包共存（`FlClash Mod` / `com.flclash.mod` / `FlClashModHelperService` / 独立目录与 IPC）+ Windows/Android 双端首编跑通 | **待派发** | - | - |
+| **阶段 2** | 6 大痛点定点手术（`v0.9.6` Windows 网络去噪、封死后台偷跑与自动更新、双端 `172.19.0.1/30` TUN 隔离、双卡片与断连强化、代理自动定位、新建连接真实质量测速）+ 对抗单测 + 独立红队审查 + 双端 Release 重编 | **待派发** | - | - |
+| **阶段 3** | 总控独立二次全量复测 + 黑鲨真机（`7eb7fe1e`）双开共存与防泄露实测 + 宿主机纯净度终验 + 封板交付 | **待执行** | - | 总控对话 |
+
+---
+
+## 各阶段硬门禁
+
+### 阶段 1 门禁（必须 100% 达标）
+- [ ] Windows 全套身份隔离：`FlClashMod.exe`、`FlClashModCore.exe`、`FlClashModHelperService.exe`、`\\.\pipe\FlClashModCore_`、`%APPDATA%\com.flclashmod\FlClashMod`、`FlClashMod.lock`、独立托盘/代理/单实例类名。
+- [ ] Android 全套身份隔离：`applicationId = "com.flclash.mod"`（Release 无 keystore 亦固定为 `com.flclash.mod`）、通知与 VPN 名称 `FlClash Mod`、`MethodChannel`/Broadcast/Permission 100% 对齐无断链。
+- [ ] `go test` + `go vet`（含 Android tags）+ `cargo test`（`rust_api` & `helper --features windows-service`）+ `flutter analyze --no-fatal-infos` + 核心及改名受影响测试全绿。
+- [ ] 成功产出双端 Release 产物：Windows `FlClashMod.exe`（及配套 `FlClashModCore.exe` / `FlClashModHelperService.exe`）与 Android arm64 Release APK（`com.flclash.mod`），宿主机原版 FlClash 零干扰。
+
+### 阶段 2 门禁（必须 100% 达标）
+- [ ] 手术 1：`v0.9.6` `facts.rs + windows.rs + mod.rs` 网络去噪移植完成，`cargo test` 含假事件静默与真切网触发正反单测全绿。
+- [ ] 手术 2：`autoCheckUpdate` 与 `Profile.autoUpdate` 默认 `false`；彻底禁止自动访问官方仓库查更新；未运行核心时禁止自动 `DIRECT` 探测出口 IP 与服务状态；后台/最小化 0 自动轮询探测。
+- [ ] 手术 3：Android `VpnService.kt` 使用 `172.19.0.1/30` + `172.19.0.2`；桌面 Go `core/config.go` 覆盖 `Inet4Address` 为 `172.19.0.1/30`（`core/Clash.Meta` 子模块保持干净）；保留 `mixed` 栈。
+- [ ] 手术 4：切有效节点/出站模式自动刷新双卡片；运行期节点断连清晰红标提示；代理页进入/切组自动平滑滚动到当前选中节点；原生 JS 覆写脚本 URL 导入与手动同步完好。
+- [ ] 手术 5：Go + Dart 协议契约新增新建连接真实质量测速（3 次无复用 HTTPS 204 测首包/平均延迟/成功率），`protocol_contract_test.dart` 与 Go/Dart 单测全绿。
+- [ ] 独立零历史包袱红队子智能体复核并修毕全部高/中危问题，全量回归（Go / Rust / Flutter / Android JVM tests）+ 双端 Release 重编通过。
+
+### 阶段 3 门禁（总控终验）
+- [ ] 总控独立复跑构建/静态检查/单测 + 0 真实订阅泄露扫描 + 宿主机原版 FlClash 完好核验。
+- [ ] 黑鲨真机与原版 FlClash 共存安装（先 `am force-stop com.flclash.mod`）、导入外挂防泄露脚本、切点自动刷新、双卡片联动、代理定位、新建连接测速、TUN `172.19.0.1` 与零泄露核验通过（全程严禁打开手机 Claude/Gemini App）。
