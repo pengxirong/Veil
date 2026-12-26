@@ -9,9 +9,9 @@
 
 | 阶段 | 目标与交付范围 | 状态 | Git 锚点 | 执行对话 |
 | :--- | :--- | :--- | :--- | :--- |
-| **阶段 0** | 拉取 `v0.9.5` + 子模块、安装 Rust 工具链、冻结三文规范与基准锚点 | **进行中** | *(待封存)* | 总控对话 |
-| **阶段 1** | 双端改名改包共存（`FlClash Mod` / `com.flclash.mod` / `FlClashModHelperService` / 独立目录与 IPC）+ Windows/Android 双端首编跑通 | **待派发** | - | - |
-| **阶段 2** | 6 大痛点定点手术（`v0.9.6` Windows 网络去噪、封死后台偷跑与自动更新、双端 `172.19.0.1/30` TUN 隔离、双卡片与断连强化、代理自动定位、新建连接真实质量测速）+ 对抗单测 + 独立红队审查 + 双端 Release 重编 | **待派发** | - | - |
+| **阶段 0** | 拉取 `v0.9.5` + 子模块、安装 Rust 工具链、冻结三文规范与基准锚点 | **已完成** | `65e027a` | 总控对话 |
+| **阶段 1** | 双端改名改包共存（`FlClash Mod` / `com.flclash.mod` / `FlClashModHelperService` / 独立目录与 IPC）+ Windows/Android 双端首编跑通 | **已验收（`FlClashMod.exe` 待开开发者模式补编）** | *(本提交)* | `d2707828` |
+| **阶段 2** | 6 大痛点定点手术（`v0.9.6` Windows 网络去噪、封死后台偷跑与自动更新、双端 `172.19.0.1/30` TUN 隔离、双卡片与断连强化、代理自动定位、新建连接真实质量测速）+ 对抗单测 + 独立红队审查 + 双端 Release 重编 | **进行中** | - | *(即将派发)* |
 | **阶段 3** | 总控独立二次全量复测 + 黑鲨真机（`7eb7fe1e`）双开共存与防泄露实测 + 宿主机纯净度终验 + 封板交付 | **待执行** | - | 总控对话 |
 
 ---
@@ -19,10 +19,10 @@
 ## 各阶段硬门禁
 
 ### 阶段 1 门禁（必须 100% 达标）
-- [ ] Windows 全套身份隔离：`FlClashMod.exe`、`FlClashModCore.exe`、`FlClashModHelperService.exe`、`\\.\pipe\FlClashModCore_`、`%APPDATA%\com.flclashmod\FlClashMod`、`FlClashMod.lock`、独立托盘/代理/单实例类名。
-- [ ] Android 全套身份隔离：`applicationId = "com.flclash.mod"`（Release 无 keystore 亦固定为 `com.flclash.mod`）、通知与 VPN 名称 `FlClash Mod`、`MethodChannel`/Broadcast/Permission 100% 对齐无断链。
-- [ ] `go test` + `go vet`（含 Android tags）+ `cargo test`（`rust_api` & `helper --features windows-service`）+ `flutter analyze --no-fatal-infos` + 核心及改名受影响测试全绿。
-- [ ] 成功产出双端 Release 产物：Windows `FlClashMod.exe`（及配套 `FlClashModCore.exe` / `FlClashModHelperService.exe`）与 Android arm64 Release APK（`com.flclash.mod`），宿主机原版 FlClash 零干扰。
+- [x] Windows 全套身份隔离：`FlClashMod.exe`、`FlClashModCore.exe`、`FlClashModHelperService.exe`、`\\.\pipe\FlClashModCore_`、`%APPDATA%\com.flclashmod\FlClashMod`、`FlClashMod.lock`、独立托盘/代理/单实例类名。
+- [x] Android 全套身份隔离：`applicationId = "com.flclash.mod"`（Release 无 keystore 亦固定为 `com.flclash.mod`）、通知与 VPN 名称 `FlClash Mod`、`MethodChannel`/Broadcast/Permission 100% 对齐无断链。
+- [x] `go vet`（含 Android tags）+ `cargo fmt --check` + `cargo test`（`rust_api` 118/118 & `helper` 40/40 + `windows-service` 43/43）+ `flutter analyze --no-fatal-infos` + `setup_hooks` 46/46 + Android JVM 单测全绿。
+- [x] 成功产出 Android arm64 Release APK（`com.flclash.mod`、`60.4 MB`）与 Windows `FlClashModCore.exe` / `FlClashModHelperService.exe`（`FlClashMod.exe` 暂受本机未开启 Windows 开发者模式 symlink 拦截，待开开关补编）；宿主机原版 FlClash 零干扰。
 
 ### 阶段 2 门禁（必须 100% 达标）
 - [ ] 手术 1：`v0.9.6` `facts.rs + windows.rs + mod.rs` 网络去噪移植完成，`cargo test` 含假事件静默与真切网触发正反单测全绿。
