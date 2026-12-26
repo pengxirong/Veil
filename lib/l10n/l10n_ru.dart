@@ -4285,4 +4285,25 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get httpConditionTip =>
       'Условия по одному полю объединяются через «или», по разным полям — через «и».';
+
+  @override
+  String get realQualityTest => 'Реальный тест качества';
+
+  @override
+  String get qualityTestFirstHandshake => 'Первое рукопожатие';
+
+  @override
+  String get qualityTestAverageRtt => 'Средний RTT';
+
+  @override
+  String get qualityTestSuccessRate => 'Успешность';
+
+  @override
+  String get qualityTestTesting => 'Проверка новыми соединениями...';
+
+  @override
+  String get qualityTestFailed => 'Ошибка теста качества';
+
+  @override
+  String get switchNode => 'Сменить узел';
 }

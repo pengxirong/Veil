@@ -766,6 +766,44 @@ Map<String, dynamic> _$DelayToJson(_Delay instance) => <String, dynamic>{
   'value': instance.value,
 };
 
+_QualityTestParams _$QualityTestParamsFromJson(Map<String, dynamic> json) =>
+    _QualityTestParams(
+      proxyName: json['proxy-name'] as String,
+      testUrl: json['test-url'] as String,
+      timeout: (json['timeout'] as num).toInt(),
+      count: (json['count'] as num?)?.toInt() ?? 3,
+    );
+
+Map<String, dynamic> _$QualityTestParamsToJson(_QualityTestParams instance) =>
+    <String, dynamic>{
+      'proxy-name': instance.proxyName,
+      'test-url': instance.testUrl,
+      'timeout': instance.timeout,
+      'count': instance.count,
+    };
+
+_ProxyQualityResult _$ProxyQualityResultFromJson(Map<String, dynamic> json) =>
+    _ProxyQualityResult(
+      name: json['name'] as String? ?? '',
+      url: json['url'] as String? ?? '',
+      firstHandshakeMs: (json['first-handshake-ms'] as num?)?.toInt() ?? 0,
+      avgRttMs: (json['avg-rtt-ms'] as num?)?.toInt() ?? 0,
+      successCount: (json['success-count'] as num?)?.toInt() ?? 0,
+      totalCount: (json['total-count'] as num?)?.toInt() ?? 0,
+      error: json['error'] as String?,
+    );
+
+Map<String, dynamic> _$ProxyQualityResultToJson(_ProxyQualityResult instance) =>
+    <String, dynamic>{
+      'name': instance.name,
+      'url': instance.url,
+      'first-handshake-ms': instance.firstHandshakeMs,
+      'avg-rtt-ms': instance.avgRttMs,
+      'success-count': instance.successCount,
+      'total-count': instance.totalCount,
+      'error': instance.error,
+    };
+
 _OutboundIpParams _$OutboundIpParamsFromJson(Map<String, dynamic> json) =>
     _OutboundIpParams(
       proxyName: json['proxy-name'] as String? ?? '',

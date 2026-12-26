@@ -4083,4 +4083,25 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get httpConditionTip => '同じフィールドの条件はいずれか一つ、異なるフィールドの条件はすべてに一致します。';
+
+  @override
+  String get realQualityTest => '実品質テスト';
+
+  @override
+  String get qualityTestFirstHandshake => '初回ハンドシェイク';
+
+  @override
+  String get qualityTestAverageRtt => '平均 RTT';
+
+  @override
+  String get qualityTestSuccessRate => '成功率';
+
+  @override
+  String get qualityTestTesting => '新規接続でテスト中...';
+
+  @override
+  String get qualityTestFailed => '品質テストに失敗しました';
+
+  @override
+  String get switchNode => 'ノード切替';
 }

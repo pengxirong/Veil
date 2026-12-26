@@ -92,6 +92,14 @@ class _ServiceView {
     null => phase == ProbePhase.failed,
   };
 
+  bool get unreachable => switch (check) {
+    final check? =>
+      check.status == ServiceProbeStatus.unavailable ||
+          check.status == ServiceProbeStatus.timeout ||
+          check.status == ServiceProbeStatus.failed,
+    null => phase == ProbePhase.failed,
+  };
+
   (String, Color) statusOf(BuildContext context) => switch (check) {
     ServiceCheck(status: ServiceProbeStatus.available, :final delay) => (
       delay != null
@@ -178,14 +186,18 @@ class _ServiceStatusCardState extends ConsumerState<ServiceStatusCard> {
         .toList();
     _syncShown(shown.toSet(), shownCount);
     final state = ref.watch(serviceStatusProvider);
+    final isStart = ref.watch(isStartProvider);
     final services = [
       for (final target in shown) _ServiceView(target, state.entryOf(target)),
     ];
     final problems = services.where((service) => service.abnormal).length;
+    final hasUnreachable = services.any((service) => service.unreachable);
     final verdict = problems > 0
         ? DashboardChip(
             label: appLocalizations.serviceAbnormalCount(problems),
-            tone: DashboardChipTone.warn,
+            tone: hasUnreachable && isStart
+                ? DashboardChipTone.error
+                : DashboardChipTone.warn,
           )
         : services.every((service) => service.check != null)
         ? DashboardChip(
@@ -239,6 +251,11 @@ class _ServiceStatusCardState extends ConsumerState<ServiceStatusCard> {
                       ),
                     ],
                   ),
+                )
+              else if (problems > 0)
+                _CheckAllButton(
+                  loading: shown.any(state.isLoading),
+                  onPressed: () => _services.refresh(shown),
                 ),
             ],
           ),

@@ -352,7 +352,7 @@ void main() {
     expect(find.text('All available'), findsNothing);
   });
 
-  testWidgets('checks the shown service directly while the proxy is off', (
+  testWidgets('does not auto-check the shown service while the proxy is off', (
     tester,
   ) async {
     final asked = <ServiceCheckParams>[];
@@ -365,8 +365,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(asked.single.proxyName, directOutbound);
-    expect(find.text('45 ms'), findsOneWidget);
+    expect(asked, isEmpty);
+    expect(find.text('45 ms'), findsNothing);
   });
 
   Future<Finder> openCheckedSheet(
@@ -779,7 +779,9 @@ void main() {
     epoch = 2;
     ProviderScope.containerOf(tester.element(find.byType(ServiceStatusCard)))
         .read(routeTrackerProvider.notifier)
-        .applySnapshot(const RouteSnapshot(coreEpoch: 2, routeVersion: 1));
+        .applySnapshot(
+          const RouteSnapshot(coreEpoch: 2, routeVersion: 1, running: true),
+        );
     await tester.pumpAndSettle();
 
     expect(asked, ['google', 'google']);
@@ -1158,7 +1160,7 @@ void main() {
     final asked = <String>[];
     answer((params) {
       asked.add(params.proxyName);
-      if (asked.length == 4) return recovery.future;
+      if (asked.length == 3) return recovery.future;
       return [
         for (final name in params.names)
           _item(
@@ -1173,26 +1175,22 @@ void main() {
       app(started: false, settings: only([ServiceTarget.google])),
     );
     await tester.pumpAndSettle();
+    expect(asked, isEmpty);
 
     await start(tester);
     await tester.pump(probeConfirmDelay);
     await tester.pump(commonDuration);
     expect(find.text('Check failed'), findsOneWidget);
-    expect(asked, [directOutbound, routedOutbound, routedOutbound]);
+    expect(asked, [routedOutbound, routedOutbound]);
 
     await tester.pump(const Duration(minutes: 1));
-    expect(asked, [
-      directOutbound,
-      routedOutbound,
-      routedOutbound,
-      routedOutbound,
-    ]);
+    expect(asked, [routedOutbound, routedOutbound, routedOutbound]);
     expect(find.text('Check failed'), findsOneWidget);
     recovery.complete([_item('google', ServiceProbeStatus.available)]);
     await tester.pumpAndSettle();
     expect(find.text('Available'), findsOneWidget);
     await tester.pump(const Duration(minutes: 6));
-    expect(asked, hasLength(4));
+    expect(asked, hasLength(3));
   });
 
   testWidgets('a check that timed out is shown without a second attempt', (

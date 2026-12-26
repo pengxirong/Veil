@@ -33,15 +33,16 @@ const (
 	profileBuildMethod       CoreMethod = "profile.build"
 	profileClearEffectMethod CoreMethod = "profile.clearEffect"
 
-	proxyListMethod       CoreMethod = "proxy.list"
-	proxySelectMethod     CoreMethod = "proxy.select"
-	proxyDefinitionMethod CoreMethod = "proxy.definition"
-	proxyTestDelayMethod  CoreMethod = "proxy.testDelay"
-	proxyValidateMethod   CoreMethod = "proxy.validate"
-	proxyConvertMethod    CoreMethod = "proxy.convert"
-	shareLinkEncodeMethod CoreMethod = "shareLink.encode"
-	shareLinkDecodeMethod CoreMethod = "shareLink.decode"
-	filterValidateMethod  CoreMethod = "filter.validate"
+	proxyListMethod        CoreMethod = "proxy.list"
+	proxySelectMethod      CoreMethod = "proxy.select"
+	proxyDefinitionMethod  CoreMethod = "proxy.definition"
+	proxyTestDelayMethod   CoreMethod = "proxy.testDelay"
+	proxyQualityTestMethod CoreMethod = "proxy.qualityTest"
+	proxyValidateMethod    CoreMethod = "proxy.validate"
+	proxyConvertMethod     CoreMethod = "proxy.convert"
+	shareLinkEncodeMethod  CoreMethod = "shareLink.encode"
+	shareLinkDecodeMethod  CoreMethod = "shareLink.decode"
+	filterValidateMethod   CoreMethod = "filter.validate"
 
 	providerListMethod     CoreMethod = "provider.list"
 	providerGetMethod      CoreMethod = "provider.get"
@@ -269,6 +270,23 @@ type Delay struct {
 	Url   string `json:"url"`
 	Name  string `json:"name"`
 	Value int32  `json:"value"`
+}
+
+type QualityTestParams struct {
+	ProxyName string `json:"proxy-name"`
+	TestUrl   string `json:"test-url"`
+	Timeout   int64  `json:"timeout"`
+	Count     int    `json:"count"`
+}
+
+type ProxyQualityResult struct {
+	Name             string `json:"name"`
+	Url              string `json:"url"`
+	FirstHandshakeMs int64  `json:"first-handshake-ms"`
+	AvgRttMs         int64  `json:"avg-rtt-ms"`
+	SuccessCount     int    `json:"success-count"`
+	TotalCount       int    `json:"total-count"`
+	Error            string `json:"error,omitempty"`
 }
 
 type Traffic struct {

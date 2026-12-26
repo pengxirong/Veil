@@ -122,11 +122,13 @@ Widget _app(
 Widget _probingApp(
   CoreHandlerInterface core, {
   Future<IpQuality> Function(Ref ref, String ip)? quality,
+  bool started = false,
 }) {
   return TestApp(
     locale: const Locale('en'),
     overrides: [
       profilesProvider.overrideWithValue(const [_profile]),
+      runTimeProvider.overrideWithBuild((_, _) => started ? 1 : null),
       routeTrackerProvider.overrideWithBuild(
         (ref, _) => RouteState(
           coreEpoch: 1,
@@ -298,6 +300,7 @@ void main() {
       await tester.pumpWidget(
         _probingApp(
           core,
+          started: true,
           quality: (_, _) async {
             calls++;
             throw const IpQualityLookupException([]);
@@ -459,7 +462,7 @@ void main() {
       await tester.pumpWidget(_probingApp(core));
       await tester.pump();
       await tester.pump(commonDuration);
-      expect(find.text(_ip), findsOneWidget);
+      expect(find.text('Not running'), findsWidgets);
 
       await startProxy(tester);
       expect(phaseOf(tester), ProbePhase.probing);
@@ -492,22 +495,23 @@ void main() {
       await tester.pumpWidget(_probingApp(core));
       await tester.pump();
       await tester.pump(commonDuration);
+      expect(asked, isEmpty);
 
       await startProxy(tester);
       await tester.pump(probeConfirmDelay);
       await tester.pumpAndSettle();
       expect(find.text('Check failed'), findsOneWidget);
       expect(find.text('Tap the icon to retry'), findsOneWidget);
-      expect(asked, [directOutbound, routedOutbound, routedOutbound]);
+      expect(asked, [routedOutbound, routedOutbound]);
 
       await tester.tap(find.byTooltip('Retry'));
       await tester.pump();
-      expect(asked, hasLength(4));
+      expect(asked, hasLength(3));
       await tester.pumpAndSettle();
       expect(find.text('Check failed'), findsOneWidget);
 
       await tester.pump(const Duration(minutes: 1));
-      expect(asked, hasLength(4));
+      expect(asked, hasLength(3));
     });
 
     testWidgets('that timed out is shown without a second attempt', (

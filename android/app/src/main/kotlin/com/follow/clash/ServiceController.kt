@@ -78,7 +78,7 @@ object ServiceController {
             ProxyService::class.intent
         }
 
-        if (binding?.component != nextIntent.component) {
+        if (binding?.component != nextIntent.component || binding?.isDisconnected == true) {
             if (binding != null) {
                 tearDownServices()
             }
@@ -167,6 +167,9 @@ private class ManagedServiceBinding(
 ) : ServiceConnection {
     val component: ComponentName?
         get() = intent.component
+
+    val isDisconnected: Boolean
+        get() = serviceState.value?.isFailure == true
 
     private val serviceState = MutableStateFlow<Result<ManagedService>?>(null)
 

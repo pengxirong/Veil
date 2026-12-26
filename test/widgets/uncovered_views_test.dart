@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -317,7 +316,7 @@ void main() {
       linkRowHeight,
     );
 
-    expect(container.read(appSettingProvider).autoCheckUpdate, isTrue);
+    expect(container.read(appSettingProvider).autoCheckUpdate, isFalse);
     await tester.tap(
       find.descendant(
         of: find.widgetWithText(ListItem, l10n.autoCheckUpdate),
@@ -340,7 +339,7 @@ void main() {
     expect(tester.takeException(), null);
   });
 
-  testWidgets('about view shows progress while checking for updates', (
+  testWidgets('about view never requests upstream repository on check update', (
     tester,
   ) async {
     final container = _containerFor(tester);
@@ -360,25 +359,8 @@ void main() {
 
     await tester.tap(find.text('Check for updates'));
     await tester.pump();
-    expect(tester.widget<LoadingBar>(find.byType(LoadingBar)).active, isTrue);
-
-    await tester.tap(find.text('Check for updates'));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(adapter.requests, 1);
-
-    adapter.response.complete(
-      ResponseBody.fromString(
-        jsonEncode({'tag_name': 'v0.0.0'}),
-        200,
-        headers: {
-          Headers.contentTypeHeader: [Headers.jsonContentType],
-        },
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pumpAndSettle();
-
+    expect(adapter.requests, 0);
     expect(tester.widget<LoadingBar>(find.byType(LoadingBar)).active, isFalse);
     expect(find.text('The app is already up to date'), findsOneWidget);
     expect(tester.takeException(), null);

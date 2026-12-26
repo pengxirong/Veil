@@ -52,7 +52,9 @@ object NetworkObserver {
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            networkInfos[network] = NetworkInfo()
+            networkInfos.compute(network) { _, existing ->
+                existing?.apply { losingUntilMillis = 0 } ?: NetworkInfo()
+            }
             scheduleUpdateDns()
         }
 
@@ -98,7 +100,9 @@ object NetworkObserver {
     }
 
     private fun networkPriority(entry: Map.Entry<Network, NetworkInfo>): Int {
-        val capabilities = connectivity?.getNetworkCapabilities(entry.key)
+        val capabilities = runCatching {
+            connectivity?.getNetworkCapabilities(entry.key)
+        }.getOrNull()
         return when {
             capabilities == null -> 100
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> 90

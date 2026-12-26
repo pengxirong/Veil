@@ -21,6 +21,9 @@ class ServiceStatus extends _$ServiceStatus
   bool get recheckFailures => true;
 
   @override
+  bool shouldAutoProbe(ServiceTarget target, RouteState route) => route.proxied;
+
+  @override
   bool isFailure(ServiceCheck value) =>
       value.status == ServiceProbeStatus.timeout ||
       value.status == ServiceProbeStatus.failed;

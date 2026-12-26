@@ -7,6 +7,7 @@ import android.net.ProxyInfo
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import androidx.core.content.getSystemService
 import com.follow.clash.common.AccessControlMode
 import com.follow.clash.common.GlobalState
@@ -14,12 +15,15 @@ import com.follow.clash.common.R as CommonR
 import com.follow.clash.core.Core
 import com.follow.clash.service.models.CIDR
 import com.follow.clash.service.models.VpnOptions
+import com.follow.clash.service.models.ensuringTunSubnet
 import com.follow.clash.service.models.getIpv4RouteAddress
 import com.follow.clash.service.models.getIpv6RouteAddress
+import com.follow.clash.service.models.masked
 import com.follow.clash.service.models.toCIDR
 import com.follow.clash.service.models.tunMtu
 import com.follow.clash.service.models.tunOptions
 import com.follow.clash.service.modules.ServiceModules
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
 import android.net.VpnService as SystemVpnService
@@ -123,9 +127,13 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     private fun handleStart(options: VpnOptions) {
+        val stack = options.stack
+        val address = options.tunAddress
+        val dns = options.tunDns
+        val tunOptions = options.tunOptions
         val fd = with(Builder()) {
-            addAddressAndRoutes(options)
-            addDnsServers(options)
+            val ipv6Added = addAddressAndRoutes(options)
+            addDnsServers(options, ipv6Added)
             setMtu(options.tunMtu)
             configureAccessControl(options)
             setSession(getString(CommonR.string.app_name))
@@ -149,9 +157,15 @@ class VpnService : SystemVpnService(), ManagedService {
             establish()?.detachFd()
                 ?: error("VPN establishment was rejected by the system")
         }
+        if (fd <= 0) {
+            error("Invalid tun file descriptor: $fd")
+        }
+        var fdHandedOff = false
         synchronized(tunLock) {
-            tunRunning = true
             try {
+                stopTunLocked()
+                tunRunning = true
+                fdHandedOff = true
                 // A Core that fails to take the descriptor leaves the system
                 // routes pointing at an interface nothing reads, and it no
                 // longer keeps its own sockets out of them: every connection
@@ -163,41 +177,54 @@ class VpnService : SystemVpnService(), ManagedService {
                         protect = this::protect,
                         resolveUid = this::resolveUid,
                         resolvePackage = this::resolvePackage,
-                        stack = options.stack,
-                        address = options.tunAddress,
-                        dns = options.tunDns,
-                        options = options.tunOptions,
+                        stack = stack,
+                        address = address,
+                        dns = dns,
+                        options = tunOptions,
                     ),
                 ) { "Core rejected the tun file descriptor" }
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
+                if (!fdHandedOff && fd > 0) {
+                    runCatching { ParcelFileDescriptor.adoptFd(fd).close() }
+                }
                 stopTunLocked()
                 throw error
             }
         }
     }
 
-    private fun Builder.addAddressAndRoutes(options: VpnOptions) {
+    private fun Builder.addAddressAndRoutes(options: VpnOptions): Boolean {
         val ipv4Address = IPV4_ADDRESS.toCIDR()
         addAddress(ipv4Address.address, ipv4Address.prefixLength)
         addRoutes(
-            routes = options::getIpv4RouteAddress,
+            routes = {
+                options.getIpv4RouteAddress()
+                    .ensuringTunSubnet(ipv4Address, InetAddress.getByName(DNS))
+            },
             fallbackAddress = NET_ANY,
             routeAll = options.routeAddress.isEmpty(),
         )
 
-        if (options.ipv6) {
-            try {
-                val ipv6Address = IPV6_ADDRESS.toCIDR()
-                addAddress(ipv6Address.address, ipv6Address.prefixLength)
-            } catch (_: Exception) {
-                GlobalState.log("IPv6 VPN address is not supported")
-            }
+        if (!options.ipv6) {
+            return false
+        }
+        var ipv6Added = false
+        try {
+            val ipv6Address = IPV6_ADDRESS.toCIDR()
+            addAddress(ipv6Address.address, ipv6Address.prefixLength)
+            ipv6Added = true
             addRoutes(
-                routes = options::getIpv6RouteAddress,
+                routes = {
+                    options.getIpv6RouteAddress()
+                        .ensuringTunSubnet(ipv6Address, InetAddress.getByName(DNS6))
+                },
                 fallbackAddress = NET_ANY6,
                 routeAll = options.routeAddress.isEmpty(),
             )
+        } catch (_: Exception) {
+            GlobalState.log("IPv6 VPN address is not supported")
         }
+        return ipv6Added
     }
 
     // Flutter lists every family it routes, so a family missing from a
@@ -214,16 +241,17 @@ class VpnService : SystemVpnService(), ManagedService {
         }
         try {
             routeList.forEach { route ->
-                addRoute(route.address, route.prefixLength)
+                val masked = route.masked()
+                addRoute(masked.address, masked.prefixLength)
             }
         } catch (_: Exception) {
             addRoute(fallbackAddress, 0)
         }
     }
 
-    private fun Builder.addDnsServers(options: VpnOptions) {
+    private fun Builder.addDnsServers(options: VpnOptions, ipv6Added: Boolean) {
         addDnsServer(DNS)
-        if (options.ipv6) {
+        if (options.ipv6 && ipv6Added) {
             addDnsServer(DNS6)
         }
     }
@@ -259,7 +287,7 @@ class VpnService : SystemVpnService(), ManagedService {
         try {
             modules.start()
             handleStart(requireNotNull(ServiceConfig.vpnOptions) { "VPN options are missing" })
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
             stop()
             throw error
         }
@@ -293,11 +321,10 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     companion object {
-        // mihomo's own TUN default: 198.18.0.0/15 is benchmarking space no LAN
-        // uses, and its fake-ip pool starts at .4, past this /30.
-        private const val IPV4_ADDRESS = "198.18.0.1/30"
+        // Isolated from mihomo's fake-ip pool (198.18.0.1/16) to avoid overlap.
+        internal const val IPV4_ADDRESS = "172.19.0.1/30"
         private const val IPV6_ADDRESS = "fdfe:dcba:9876::1/126"
-        private const val DNS = "198.18.0.2"
+        internal const val DNS = "172.19.0.2"
         private const val DNS6 = "fdfe:dcba:9876::2"
         private const val NET_ANY = "0.0.0.0"
         private const val NET_ANY6 = "::"

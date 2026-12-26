@@ -115,6 +115,9 @@ mixin RoutedProbe<K, V>
   bool isFailure(V value) => false;
 
   @protected
+  bool shouldAutoProbe(K target, RouteState route) => true;
+
+  @protected
   bool get recheckFailures => false;
 
   @protected
@@ -161,6 +164,8 @@ mixin RoutedProbe<K, V>
         }
       }
       if (!visible) {
+        _settle?.cancel();
+        _settle = null;
         return;
       }
       if (_due.isNotEmpty) {
@@ -183,7 +188,8 @@ mixin RoutedProbe<K, V>
       ref.read(routeTrackerProvider.notifier).attach();
     }
     if (_entryOf(target).phase != ProbePhase.fresh &&
-        !_landed.containsKey(target)) {
+        !_landed.containsKey(target) &&
+        shouldAutoProbe(target, _route)) {
       _mark(target);
     }
   }
@@ -275,6 +281,9 @@ mixin RoutedProbe<K, V>
     for (final MapEntry(key: target, value: due) in _due.entries) {
       final wanted = due.forced || _watchers.containsKey(target);
       if (!wanted || (_inFlight.containsKey(target) && !due.supersede)) {
+        continue;
+      }
+      if (!due.forced && !shouldAutoProbe(target, route)) {
         continue;
       }
       final throttled =
@@ -452,6 +461,7 @@ mixin RoutedProbe<K, V>
   }
 
   void _armRetry(K target, int step) {
+    if (!shouldAutoProbe(target, _route)) return;
     final retry = step == 0 ? _Retry.confirm : _Retry.recheck;
     if (retry == _Retry.recheck && !recheckFailures) return;
     if (recheckFailures && !ref.read(appVisibleProvider)) return;
@@ -466,7 +476,8 @@ mixin RoutedProbe<K, V>
     if (!ref.mounted ||
         !_watchers.containsKey(target) ||
         _inFlight.containsKey(target) ||
-        _due.containsKey(target)) {
+        _due.containsKey(target) ||
+        !shouldAutoProbe(target, _route)) {
       return;
     }
     _due[target] = (
@@ -560,6 +571,16 @@ mixin RoutedProbe<K, V>
         _unverified.add(target);
       }
     }
+    if (moved) {
+      for (final target in _watchers.keys) {
+        if (!state.entries.containsKey(target) &&
+            !_inFlight.containsKey(target) &&
+            !_due.containsKey(target) &&
+            shouldAutoProbe(target, next)) {
+          _invalidate(target, entries);
+        }
+      }
+    }
     if (moved && _settle != null) {
       _settleWithin(moveSettleDuration);
     }
@@ -589,16 +610,27 @@ mixin RoutedProbe<K, V>
       return;
     }
     final stamps = <K, RouteStamp>{};
+    var dropped = false;
+    Map<K, ProbeEntry<V>>? nextEntries;
     for (final target in {..._unverified}) {
       final landed = _landed.containsKey(target);
       if (!landed && _settle != null) {
         continue;
       }
       _unverified.remove(target);
+      if (!shouldAutoProbe(target, _route)) {
+        _landed.remove(target);
+        nextEntries ??= Map<K, ProbeEntry<V>>.of(state.entries);
+        dropped = nextEntries.remove(target) != null || dropped;
+        continue;
+      }
       final stamp = (_landed[target]?.entry ?? state.entries[target])?.stamp;
       if (stamp != null && !_inFlight.containsKey(target)) {
         stamps[target] = stamp;
       }
+    }
+    if (dropped && nextEntries != null && ref.mounted) {
+      state = RoutedProbeState(nextEntries);
     }
     if (stamps.isEmpty) {
       return;
@@ -692,7 +724,7 @@ mixin RoutedProbe<K, V>
     _landed.remove(target);
     _unverified.remove(target);
     _forgetFailures(target);
-    if (_watchers.containsKey(target)) {
+    if (_watchers.containsKey(target) && shouldAutoProbe(target, _route)) {
       entries[target] = ProbeEntry(phase: ProbePhase.probing);
       _due[target] = (
         keepValue: false,
@@ -704,13 +736,14 @@ mixin RoutedProbe<K, V>
       _settleWithin(moveSettleDuration);
     } else {
       _inFlight.remove(target);
+      _due.remove(target);
       entries.remove(target);
     }
   }
 
   void _reprobe(K target, Map<K, ProbeEntry<V>> entries) {
     _forgetFailures(target);
-    if (_watchers.containsKey(target)) {
+    if (_watchers.containsKey(target) && shouldAutoProbe(target, _route)) {
       entries[target] = ProbeEntry(phase: ProbePhase.probing);
       _due[target] = (
         keepValue: false,
@@ -720,6 +753,7 @@ mixin RoutedProbe<K, V>
         retry: null,
       );
     } else {
+      _due.remove(target);
       entries.remove(target);
     }
   }

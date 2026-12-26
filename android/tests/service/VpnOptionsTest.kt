@@ -1,10 +1,13 @@
 package com.follow.clash.service.models
 
 import com.follow.clash.common.AccessControlMode
+import com.follow.clash.service.VpnService
 import com.google.gson.JsonParser
 import java.net.Inet4Address
 import java.net.Inet6Address
+import java.net.InetAddress
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -168,5 +171,115 @@ class TunOptionsTest {
         val json = JsonParser.parseString(options.tunOptions).asJsonObject
 
         assertEquals("", json["congestion-controller"].asString)
+    }
+}
+
+class TunSubnetGuardTest {
+    private val tunSubnet = "172.19.0.1/30".toCIDR()
+    private val tunDns = InetAddress.getByName("172.19.0.2")
+
+    @Test
+    fun `masks host bits for ipv4 and ipv6 cidrs`() {
+        assertEquals("172.19.0.0", tunSubnet.masked().address.hostAddress)
+        assertEquals(30, tunSubnet.masked().prefixLength)
+        assertEquals("255.255.255.252", "255.255.255.255/30".toCIDR().masked().address.hostAddress)
+        assertEquals("0.0.0.0", "172.19.0.1/0".toCIDR().masked().address.hostAddress)
+        assertEquals("10.20.30.40", "10.20.30.40/32".toCIDR().masked().address.hostAddress)
+        assertEquals(
+            InetAddress.getByName("fdfe:dcba:9876::"),
+            "fdfe:dcba:9876::1/126".toCIDR().masked().address,
+        )
+        assertEquals(InetAddress.getByName("::"), "fdfe::1/0".toCIDR().masked().address)
+    }
+
+    @Test
+    fun `matches subnet boundaries and rejects cross-family or invalid prefixes`() {
+        assertTrue(cidrContains(tunSubnet, InetAddress.getByName("172.19.0.1")))
+        assertTrue(cidrContains(tunSubnet, tunDns))
+        assertFalse(cidrContains(tunSubnet, InetAddress.getByName("172.19.0.4")))
+        assertFalse(cidrContains(tunSubnet, InetAddress.getByName("198.18.0.2")))
+
+        val highByteCidr = "192.168.1.200/30".toCIDR()
+        assertTrue(cidrContains(highByteCidr, InetAddress.getByName("192.168.1.203")))
+        assertFalse(cidrContains(highByteCidr, InetAddress.getByName("192.168.1.204")))
+
+        assertFalse(cidrContains("0.0.0.0/0".toCIDR(), InetAddress.getByName("fdfe::2")))
+        assertFalse(cidrContains("::/0".toCIDR(), tunDns))
+        assertFalse(cidrContains(CIDR(tunDns, -1), tunDns))
+        assertFalse(cidrContains(CIDR(tunDns, 33), tunDns))
+    }
+
+    @Test
+    fun `re-adds masked tun subnet after bypassPrivateRoute removes 172_16_0_0_12`() {
+        val routesWithoutPrivate = listOf(
+            "1.0.0.0/8",
+            "172.0.0.0/12",
+            "172.32.0.0/11",
+            "172.64.0.0/10",
+            "172.128.0.0/9",
+            "173.0.0.0/8",
+            "193.0.0.0/8",
+        ).map(String::toCIDR)
+
+        assertFalse(routesWithoutPrivate.any { cidrContains(it, tunDns) })
+        val ensured = routesWithoutPrivate.ensuringTunSubnet(tunSubnet, tunDns)
+
+        assertEquals(routesWithoutPrivate.size + 1, ensured.size)
+        val appended = ensured.last()
+        assertEquals("172.19.0.0", appended.address.hostAddress)
+        assertEquals(30, appended.prefixLength)
+        assertTrue(ensured.any { cidrContains(it, tunDns) })
+    }
+
+    @Test
+    fun `does not duplicate when dns is already covered`() {
+        val coveringLists = listOf(
+            listOf("0.0.0.0/0"),
+            listOf("172.16.0.0/12"),
+            listOf("0.0.0.0/1", "128.0.0.0/2", "192.0.0.0/2"),
+            listOf("172.19.0.0/30"),
+            listOf("172.19.0.2/32"),
+        )
+        coveringLists.forEach { raw ->
+            val routes = raw.map(String::toCIDR)
+            assertEquals(routes, routes.ensuringTunSubnet(tunSubnet, tunDns))
+        }
+    }
+
+    @Test
+    fun `does not inject ipv4 route into an empty ipv4 route list`() {
+        val ipv6OnlyOptions = optionsWithRoutes(listOf("2000::/3"))
+        val ensured = ipv6OnlyOptions.getIpv4RouteAddress().ensuringTunSubnet(tunSubnet, tunDns)
+
+        assertTrue(ensured.isEmpty())
+        assertTrue(emptyList<CIDR>().ensuringTunSubnet(tunSubnet, tunDns).isEmpty())
+    }
+
+    @Test
+    fun `vpn service uses 172_19_0_1_30 isolated from fake-ip pool`() {
+        assertEquals("172.19.0.1/30", VpnService.IPV4_ADDRESS)
+        assertEquals("172.19.0.2", VpnService.DNS)
+
+        val serviceSubnet = VpnService.IPV4_ADDRESS.toCIDR()
+        val serviceDns = InetAddress.getByName(VpnService.DNS)
+        val fakeIpPool = "198.18.0.1/16".toCIDR()
+
+        assertEquals("172.19.0.0", serviceSubnet.masked().address.hostAddress)
+        assertTrue(cidrContains(serviceSubnet, serviceDns))
+        assertFalse(cidrContains(fakeIpPool, serviceSubnet.address))
+        assertFalse(cidrContains(fakeIpPool, serviceDns))
+    }
+
+    @Test
+    fun `keeps ipv6 tun subnet when fc00_7 is excluded`() {
+        val v6Subnet = "fdfe:dcba:9876::1/126".toCIDR()
+        val v6Dns = InetAddress.getByName("fdfe:dcba:9876::2")
+        val withoutUla = listOf("2000::/3".toCIDR())
+        val ensured = withoutUla.ensuringTunSubnet(v6Subnet, v6Dns)
+
+        assertEquals(2, ensured.size)
+        assertTrue(ensured.any { cidrContains(it, v6Dns) })
+        assertEquals(InetAddress.getByName("fdfe:dcba:9876::"), ensured.last().address)
+        assertEquals(126, ensured.last().prefixLength)
     }
 }

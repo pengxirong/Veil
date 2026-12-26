@@ -75,3 +75,46 @@ fun String.toCIDR(): CIDR {
 
     return CIDR(address, prefixLength)
 }
+
+fun CIDR.masked(): CIDR {
+    val bytes = address.address.clone()
+    val fullBytes = prefixLength / 8
+    val remainingBits = prefixLength % 8
+    if (remainingBits > 0 && fullBytes < bytes.size) {
+        val mask = (0xFF shl (8 - remainingBits)) and 0xFF
+        bytes[fullBytes] = (bytes[fullBytes].toInt() and mask).toByte()
+    }
+    val zeroStart = if (remainingBits > 0) fullBytes + 1 else fullBytes
+    for (i in zeroStart until bytes.size) {
+        bytes[i] = 0
+    }
+    return CIDR(InetAddress.getByAddress(bytes), prefixLength)
+}
+
+fun cidrContains(cidr: CIDR, ip: InetAddress): Boolean {
+    val cidrBytes = cidr.address.address
+    val ipBytes = ip.address
+    if (cidrBytes.size != ipBytes.size) return false
+    val maxPrefix = cidrBytes.size * 8
+    if (cidr.prefixLength !in 0..maxPrefix) return false
+
+    val fullBytes = cidr.prefixLength / 8
+    for (i in 0 until fullBytes) {
+        if (cidrBytes[i] != ipBytes[i]) return false
+    }
+    val remainingBits = cidr.prefixLength % 8
+    if (remainingBits > 0) {
+        val mask = (0xFF shl (8 - remainingBits)) and 0xFF
+        if ((cidrBytes[fullBytes].toInt() and mask) != (ipBytes[fullBytes].toInt() and mask)) {
+            return false
+        }
+    }
+    return true
+}
+
+fun List<CIDR>.ensuringTunSubnet(tunSubnet: CIDR, dnsAddress: InetAddress): List<CIDR> {
+    if (isEmpty() || any { cidrContains(it, dnsAddress) }) {
+        return this
+    }
+    return this + tunSubnet.masked()
+}

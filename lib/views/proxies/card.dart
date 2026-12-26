@@ -96,6 +96,37 @@ class ProxyCard extends ConsumerWidget {
     globalState.safeRun(() => proxiesAction.addToLocalProxies(proxy.name));
   }
 
+  Future<void> _handleQualityTest(WidgetRef ref) async {
+    if (ref.read(loadingProvider(LoadingTag.proxies))) {
+      return;
+    }
+    final appLocalizations = currentAppLocalizations;
+    final result = await globalState.loadingRun(
+      () => ref
+          .read(proxiesActionProvider.notifier)
+          .testProxyQuality(proxy, testUrl: testUrl),
+      title: appLocalizations.qualityTestTesting,
+      tag: LoadingTag.proxies,
+    );
+    if (result == null) {
+      return;
+    }
+    final lines = <String>[
+      '${appLocalizations.qualityTestSuccessRate}: ${result.successCount}/${result.totalCount}',
+      if (result.successCount > 0) ...[
+        '${appLocalizations.qualityTestFirstHandshake}: ${result.firstHandshakeMs} ms',
+        '${appLocalizations.qualityTestAverageRtt}: ${result.avgRttMs} ms',
+      ],
+      if (result.error case final error? when error.isNotEmpty) error,
+    ];
+    await dialogs.showAlert(
+      title: result.successCount == 0
+          ? appLocalizations.qualityTestFailed
+          : result.name.takeFirstValid([proxy.name]),
+      message: TextSpan(text: lines.join('\n')),
+    );
+  }
+
   List<PopupMenuItem> _menuItems(
     BuildContext context,
     WidgetRef ref, {
@@ -119,6 +150,11 @@ class ProxyCard extends ConsumerWidget {
           checked: pinned,
           onPressed: () => _handleSelect(ref),
         ),
+      PopupMenuItem(
+        glyph: AppGlyphs.radar,
+        label: appLocalizations.realQualityTest,
+        onPressed: () => _handleQualityTest(ref),
+      ),
       if (addable)
         PopupMenuItem(
           glyph: AppGlyphs.listAdd,

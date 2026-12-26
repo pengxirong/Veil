@@ -317,6 +317,34 @@ class ProxiesAction extends _$ProxiesAction {
     ]);
   }
 
+  Future<ProxyQualityResult> testProxyQuality(
+    Proxy proxy, {
+    String? testUrl,
+    int count = defaultQualityTestCount,
+  }) {
+    final groups = ref.read(groupsProvider);
+    final selectedMap = ref.read(
+      currentProfileProvider.select((state) => state?.selectedMap ?? {}),
+    );
+    final resolved = computeRealSelectedProxyState(
+      proxy.name,
+      groups: groups,
+      selectedMap: selectedMap,
+    );
+    final proxyName = resolved.proxyName.takeFirstValid([proxy.name]);
+    final fallbackTestUrl = ref.read(realTestUrlProvider(testUrl));
+    final currentTestUrl = resolved.testUrl.takeFirstValid([fallbackTestUrl]);
+    final timeout = ref.read(appSettingProvider).delayTestTimeout;
+    return _core.testProxyQuality(
+      QualityTestParams(
+        proxyName: proxyName,
+        testUrl: currentTestUrl,
+        timeout: timeout,
+        count: count.clamp(1, maxQualityTestCount),
+      ),
+    );
+  }
+
   Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
     await _runDelayTests([(proxies: proxies, testUrl: testUrl)]);
     ref.read(sortNumProvider.notifier).add();

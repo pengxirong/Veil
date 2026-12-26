@@ -83,8 +83,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -92,9 +91,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -7529,6 +7526,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Conditions on one field match any of them, on different fields all.'**
   String get httpConditionTip;
+
+  /// No description provided for @realQualityTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Real quality test'**
+  String get realQualityTest;
+
+  /// No description provided for @qualityTestFirstHandshake.
+  ///
+  /// In en, this message translates to:
+  /// **'First handshake'**
+  String get qualityTestFirstHandshake;
+
+  /// No description provided for @qualityTestAverageRtt.
+  ///
+  /// In en, this message translates to:
+  /// **'Average RTT'**
+  String get qualityTestAverageRtt;
+
+  /// No description provided for @qualityTestSuccessRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Success rate'**
+  String get qualityTestSuccessRate;
+
+  /// No description provided for @qualityTestTesting.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing with fresh connections...'**
+  String get qualityTestTesting;
+
+  /// No description provided for @qualityTestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Quality test failed'**
+  String get qualityTestFailed;
+
+  /// No description provided for @switchNode.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch node'**
+  String get switchNode;
 }
 
 class _AppLocalizationsDelegate

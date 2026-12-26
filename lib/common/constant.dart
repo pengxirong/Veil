@@ -68,6 +68,10 @@ const delayTestGuardDuration = Duration(seconds: 30);
 
 const delayTimedOutValue = -1;
 
+const defaultQualityTestCount = 3;
+
+const maxQualityTestCount = 5;
+
 const probeTimeoutDuration = Duration(seconds: 10);
 
 /// The window a checked move opens, whose later moves are checked together

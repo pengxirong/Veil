@@ -1235,5 +1235,12 @@
   "selectHttpRequestHint": "这里会显示它的请求、响应和耗时",
   "httpConditionShows": "将筛出 {count} 个请求",
   "httpConditionValuesIn": "当前请求里的{field}",
-  "httpConditionTip": "同一字段的条件满足其一即可，不同字段的都要满足。"
+  "httpConditionTip": "同一字段的条件满足其一即可，不同字段的都要满足。",
+  "realQualityTest": "真实质量测速",
+  "qualityTestFirstHandshake": "首包握手",
+  "qualityTestAverageRtt": "平均延迟",
+  "qualityTestSuccessRate": "成功率",
+  "qualityTestTesting": "正在新建连接实测…",
+  "qualityTestFailed": "质量测速失败",
+  "switchNode": "切换节点"
 }

@@ -6,6 +6,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/common.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -26,6 +27,9 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
     with TickerProviderStateMixin {
   TabController? _tabController;
   final Map<String, ScrollController> _scrollControllers = {};
+  final Set<String> _userScrolledGroups = {};
+  String? _lastAutoScrolledGroup;
+  bool _pendingAutoScroll = true;
   int _columns = 1;
 
   @override
@@ -117,10 +121,59 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
     return groups[index];
   }
 
+  void _scheduleAutoScrollForCurrentGroup({bool retryIfUnattached = true}) {
+    if (!mounted) {
+      return;
+    }
+    final isSearching = SearchQuery(
+      ref.read(queryProvider(QueryTag.proxies)),
+    ).isNotEmpty;
+    if (isSearching) {
+      return;
+    }
+    final group = currentGroup;
+    if (group == null) {
+      return;
+    }
+    if (!_pendingAutoScroll && _lastAutoScrolledGroup == group.name) {
+      return;
+    }
+    _pendingAutoScroll = false;
+    final targetGroup = group.name;
+    _lastAutoScrolledGroup = targetGroup;
+    _userScrolledGroups.remove(targetGroup);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          currentGroup?.name != targetGroup ||
+          _userScrolledGroups.contains(targetGroup)) {
+        return;
+      }
+      final searchingNow = SearchQuery(
+        ref.read(queryProvider(QueryTag.proxies)),
+      ).isNotEmpty;
+      if (searchingNow) {
+        return;
+      }
+      final controller = _scrollControllers[targetGroup];
+      if (controller == null || !controller.hasClients) {
+        if (retryIfUnattached) {
+          _pendingAutoScroll = true;
+          _scheduleAutoScrollForCurrentGroup(retryIfUnattached: false);
+        }
+        return;
+      }
+      scrollToGroupSelected();
+    });
+  }
+
   void _tabControllerListener([int? index]) {
     final group = _getGroup(index ?? _tabController?.index);
     if (group == null) {
       return;
+    }
+    final changed = _lastAutoScrolledGroup != group.name;
+    if (changed) {
+      _pendingAutoScroll = true;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
@@ -129,6 +182,9 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
       ref
           .read(proxiesActionProvider.notifier)
           .updateCurrentGroupName(group.name);
+      if (changed) {
+        _scheduleAutoScrollForCurrentGroup();
+      }
     });
   }
 
@@ -152,6 +208,7 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
       vsync: this,
     );
     _tabController = controller;
+    _pendingAutoScroll = true;
     _tabControllerListener(realIndex);
     controller.addListener(_tabControllerListener);
   }
@@ -176,6 +233,9 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
     );
     _pruneScrollControllers(groups);
     final controller = _tabController;
+    if (_pendingAutoScroll && groups.isNotEmpty && controller != null) {
+      _scheduleAutoScrollForCurrentGroup();
+    }
     return NullStatusSwitcher(
       isEmpty: groups.isEmpty || controller == null,
       isSearching: isSearching,
@@ -213,6 +273,8 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                                 group: group,
                                 columns: columns,
                                 cardType: cardType,
+                                onUserScroll: () =>
+                                    _userScrolledGroups.add(group.name),
                               ),
                           ],
                         );
@@ -231,6 +293,7 @@ class ProxyGroupView extends ConsumerWidget {
   final ScrollController controller;
   final int columns;
   final ProxyCardType cardType;
+  final VoidCallback? onUserScroll;
 
   const ProxyGroupView({
     super.key,
@@ -238,6 +301,7 @@ class ProxyGroupView extends ConsumerWidget {
     required this.controller,
     required this.columns,
     required this.cardType,
+    this.onUserScroll,
   });
 
   PageStorageKey _getPageStorageKey(WidgetRef ref) {
@@ -253,38 +317,46 @@ class ProxyGroupView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final proxies = group.all;
-    return Scrollbar(
-      controller: controller,
-      thumbVisibility: true,
-      child: ArrivalCacheExtentBuilder(
-        builder: (cacheExtent) => GridView.builder(
-          key: _getPageStorageKey(ref),
-          controller: controller,
-          scrollCacheExtent: cacheExtent,
-          padding: context.listInsets.page(bottom: 16 + context.bottomInset),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            mainAxisSpacing: proxyGridSpacing,
-            crossAxisSpacing: 8,
-            mainAxisExtent: getItemHeight(cardType),
+    return NotificationListener<UserScrollNotification>(
+      onNotification: (notification) {
+        if (notification.direction != ScrollDirection.idle) {
+          onUserScroll?.call();
+        }
+        return false;
+      },
+      child: Scrollbar(
+        controller: controller,
+        thumbVisibility: true,
+        child: ArrivalCacheExtentBuilder(
+          builder: (cacheExtent) => GridView.builder(
+            key: _getPageStorageKey(ref),
+            controller: controller,
+            scrollCacheExtent: cacheExtent,
+            padding: context.listInsets.page(bottom: 16 + context.bottomInset),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              mainAxisSpacing: proxyGridSpacing,
+              crossAxisSpacing: 8,
+              mainAxisExtent: getItemHeight(cardType),
+            ),
+            itemCount: proxies.length,
+            addAutomaticKeepAlives: false,
+            findChildIndexCallback: proxyIndexFinder(proxies),
+            itemBuilder: (_, index) {
+              final proxy = proxies[index];
+              return MemoBuilder(
+                key: ValueKey(proxy.name),
+                inputs: [proxy, group.name, group.type, group.testUrl, cardType],
+                builder: (_) => ProxyCard(
+                  testUrl: group.testUrl,
+                  groupType: group.type,
+                  type: cardType,
+                  proxy: proxy,
+                  groupName: group.name,
+                ),
+              );
+            },
           ),
-          itemCount: proxies.length,
-          addAutomaticKeepAlives: false,
-          findChildIndexCallback: proxyIndexFinder(proxies),
-          itemBuilder: (_, index) {
-            final proxy = proxies[index];
-            return MemoBuilder(
-              key: ValueKey(proxy.name),
-              inputs: [proxy, group.name, group.type, group.testUrl, cardType],
-              builder: (_) => ProxyCard(
-                testUrl: group.testUrl,
-                groupType: group.type,
-                type: cardType,
-                proxy: proxy,
-                groupName: group.name,
-              ),
-            );
-          },
         ),
       ),
     );

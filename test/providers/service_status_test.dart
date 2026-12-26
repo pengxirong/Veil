@@ -142,10 +142,23 @@ void main() {
     },
   );
 
-  test('checks through the direct outbound while the proxy is off', () async {
+  test('does not auto-probe direct while the proxy is off', () async {
     final scope = container(proxied: false);
 
-    notifierOf(scope).watch(ServiceTarget.bilibili);
+    notifierOf(scope).watch(ServiceTarget.claude);
+    await pumpEventQueue();
+
+    verifyNever(() => core.serviceCheck(any()));
+    expect(
+      stateOf(scope).entryOf(ServiceTarget.claude).phase,
+      ProbePhase.empty,
+    );
+  });
+
+  test('allows manual refresh to probe direct while the proxy is off', () async {
+    final scope = container(proxied: false);
+
+    notifierOf(scope).refresh([ServiceTarget.bilibili]);
     await pumpEventQueue();
 
     expect(sweeps.single.proxyName, directOutbound);

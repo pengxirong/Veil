@@ -10,9 +10,9 @@
 | 阶段 | 目标与交付范围 | 状态 | Git 锚点 | 执行对话 |
 | :--- | :--- | :--- | :--- | :--- |
 | **阶段 0** | 拉取 `v0.9.5` + 子模块、安装 Rust 工具链、冻结三文规范与基准锚点 | **已完成** | `65e027a` | 总控对话 |
-| **阶段 1** | 双端改名改包共存（`FlClash Mod` / `com.flclash.mod` / `FlClashModHelperService` / 独立目录与 IPC）+ Windows/Android 双端首编跑通 | **已验收（`FlClashMod.exe` 待开开发者模式补编）** | *(本提交)* | `d2707828` |
-| **阶段 2** | 6 大痛点定点手术（`v0.9.6` Windows 网络去噪、封死后台偷跑与自动更新、双端 `172.19.0.1/30` TUN 隔离、双卡片与断连强化、代理自动定位、新建连接真实质量测速）+ 对抗单测 + 独立红队审查 + 双端 Release 重编 | **进行中** | - | *(即将派发)* |
-| **阶段 3** | 总控独立二次全量复测 + 黑鲨真机（`7eb7fe1e`）双开共存与防泄露实测 + 宿主机纯净度终验 + 封板交付 | **待执行** | - | 总控对话 |
+| **阶段 1** | 双端改名改包共存（`FlClash Mod` / `com.flclash.mod` / `FlClashModHelperService` / 独立目录与 IPC）+ Windows/Android 双端首编跑通 | **已验收（`FlClashMod.exe` 待开开发者模式补编）** | `37e2d44` | `d2707828` |
+| **阶段 2** | 6 大痛点定点手术（`v0.9.6` Windows 网络去噪、封死后台偷跑与自动更新、双端 `172.19.0.1/30` TUN 隔离、双卡片与断连强化、代理自动定位、新建连接真实质量测速）+ 对抗单测 + 独立红队审查 + 双端 Release 重编 | **已验收** | *(本提交)* | `ba727732` |
+| **阶段 3** | 总控独立二次全量复测 + 黑鲨真机（`7eb7fe1e`）双开共存与防泄露实测 + Windows `FlClashMod.exe` 补编 + 封板交付 | **待真机/开发者模式接入** | - | 总控对话 |
 
 ---
 
@@ -25,12 +25,12 @@
 - [x] 成功产出 Android arm64 Release APK（`com.flclash.mod`、`60.4 MB`）与 Windows `FlClashModCore.exe` / `FlClashModHelperService.exe`（`FlClashMod.exe` 暂受本机未开启 Windows 开发者模式 symlink 拦截，待开开关补编）；宿主机原版 FlClash 零干扰。
 
 ### 阶段 2 门禁（必须 100% 达标）
-- [ ] 手术 1：`v0.9.6` `facts.rs + windows.rs + mod.rs` 网络去噪移植完成，`cargo test` 含假事件静默与真切网触发正反单测全绿。
-- [ ] 手术 2：`autoCheckUpdate` 与 `Profile.autoUpdate` 默认 `false`；彻底禁止自动访问官方仓库查更新；未运行核心时禁止自动 `DIRECT` 探测出口 IP 与服务状态；后台/最小化 0 自动轮询探测。
-- [ ] 手术 3：Android `VpnService.kt` 使用 `172.19.0.1/30` + `172.19.0.2`；桌面 Go `core/config.go` 覆盖 `Inet4Address` 为 `172.19.0.1/30`（`core/Clash.Meta` 子模块保持干净）；保留 `mixed` 栈。
-- [ ] 手术 4：切有效节点/出站模式自动刷新双卡片；运行期节点断连清晰红标提示；代理页进入/切组自动平滑滚动到当前选中节点；原生 JS 覆写脚本 URL 导入与手动同步完好。
-- [ ] 手术 5：Go + Dart 协议契约新增新建连接真实质量测速（3 次无复用 HTTPS 204 测首包/平均延迟/成功率），`protocol_contract_test.dart` 与 Go/Dart 单测全绿。
-- [ ] 独立零历史包袱红队子智能体复核并修毕全部高/中危问题，全量回归（Go / Rust / Flutter / Android JVM tests）+ 双端 Release 重编通过。
+- [x] 手术 1：`v0.9.6` `facts.rs + windows.rs + mod.rs` 网络去噪移植完成，`cargo test` 131/131（含 13 条假事件静默与真切网触发正反单测）全绿。
+- [x] 手术 2：`autoCheckUpdate` 与 `Profile.autoUpdate` 默认 `false`；彻底禁止自动访问官方仓库查更新；未运行核心时禁止自动 `DIRECT` 探测出口 IP 与服务状态；后台/最小化 0 自动轮询探测。
+- [x] 手术 3：Android `VpnService.kt` 使用 `172.19.0.1/30` + `172.19.0.2`（含 `ensuringTunSubnet` 防 `172.16.0.0/12` 私网绕过误排）；桌面 Go `core/config.go` 覆写 `Inet4Address` 为 `172.19.0.1/30` 并动态避让 `FakeIPRange`（`core/Clash.Meta` 子模块保持干净）；保留 `mixed` 栈。
+- [x] 手术 4：切有效节点/出站模式自动刷新双卡片；运行期节点断连清晰红标提示；代理页进入/切组自动平滑滚动到当前选中节点；原生 JS 覆写脚本 URL 导入与手动同步完好。
+- [x] 手术 5：Go + Dart 协议契约新增 `proxy.qualityTest` 新建连接真实质量测速（3 次无复用 HTTPS 204 测首包/平均延迟/成功率），`protocol_contract_test.dart` 与 Go/Dart 单测全绿。
+- [x] 独立零历史包袱红队子智能体复核并修毕全部高/中危问题（1 高危 + 5 中危 + 低危），全量独立复测 + Windows Core/Helper 与 Android `com.flclash.mod` arm64 Release APK（`60.9 MB`）重编通过。
 
 ### 阶段 3 门禁（总控终验）
 - [ ] 总控独立复跑构建/静态检查/单测 + 0 真实订阅泄露扫描 + 宿主机原版 FlClash 完好核验。

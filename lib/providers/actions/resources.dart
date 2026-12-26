@@ -112,7 +112,10 @@ class ResourcesAction extends _$ResourcesAction {
   /// Geo files are left to the Core, which reads the same two settings.
   Future<void> autoUpdate() async {
     final setting = ref.read(patchClashConfigProvider);
-    if (!setting.geoAutoUpdate || _autoUpdating) {
+    if (!setting.geoAutoUpdate ||
+        _autoUpdating ||
+        ref.read(coreStatusProvider) != CoreStatus.connected ||
+        !ref.read(isStartProvider)) {
       return;
     }
     _autoUpdating = true;
@@ -123,11 +126,6 @@ class ResourcesAction extends _$ResourcesAction {
       for (final iconSet in await database.iconSetsDao.query().get()) {
         if (iconSet.isRemote && isDue(iconSet.lastUpdateTime)) {
           await _tryUpdate(iconSet.name, () => updateIconSet(iconSet));
-        }
-      }
-      for (final script in await database.scriptsDao.query().get()) {
-        if (script.url != null && isDue(script.lastUpdateTime)) {
-          await _tryUpdate(script.label, () => updateScript(script));
         }
       }
       for (final provider in await database.clashProvidersDao.query().get()) {

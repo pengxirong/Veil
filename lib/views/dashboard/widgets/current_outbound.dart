@@ -78,19 +78,26 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
     final ipInfo = entry.value;
     final phase = entry.phase;
     final failed = phase == ProbePhase.failed && ipInfo == null;
+    final activeFailed = isStart && !suspended && phase == ProbePhase.failed;
+    final idleStopped =
+        !isStart && !suspended && ipInfo == null && !failed && !entry.isLoading;
     final qualityState = ipInfo == null
         ? null
         : ref.watch(ipQualityProvider(ipInfo.ip));
     final quality = qualityState?.value;
     final qualityLoading =
         qualityState != null && quality == null && qualityState.isLoading;
-    final loading = ipInfo == null ? !failed : qualityLoading;
+    final loading = ipInfo == null
+        ? (!failed && !idleStopped)
+        : qualityLoading;
     final metrics = _OutboundMetrics.of(density);
     final appLocalizations = context.appLocalizations;
     final colorScheme = context.colorScheme;
     final colors = DashboardColors.of(context);
     final (chipLabel, chipTone) = suspended
         ? (appLocalizations.suspended, DashboardChipTone.warn)
+        : activeFailed
+        ? (appLocalizations.serviceUnavailable, DashboardChipTone.error)
         : isStart
         ? (appLocalizations.running, DashboardChipTone.ok)
         : (appLocalizations.notRunning, DashboardChipTone.idle);
@@ -176,9 +183,14 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                       _ExitRow(
                         info: ipInfo,
                         failed: failed,
+                        activeFailed: activeFailed,
+                        idleStopped: idleStopped,
                         loading: loading,
                         checking: phase == ProbePhase.probing || qualityLoading,
                         onRefresh: () => _refresh(ipInfo?.ip),
+                        onSwitchNode: () => ref
+                            .read(currentPageLabelProvider.notifier)
+                            .toPage(PageLabel.proxies),
                         quality: quality,
                         active: isStart,
                         metrics: metrics,
@@ -291,9 +303,12 @@ class _ExitRow extends StatelessWidget {
   const _ExitRow({
     required this.info,
     required this.failed,
+    required this.activeFailed,
+    required this.idleStopped,
     required this.loading,
     required this.checking,
     required this.onRefresh,
+    required this.onSwitchNode,
     required this.quality,
     required this.active,
     required this.metrics,
@@ -302,9 +317,12 @@ class _ExitRow extends StatelessWidget {
 
   final IpInfo? info;
   final bool failed;
+  final bool activeFailed;
+  final bool idleStopped;
   final bool loading;
   final bool checking;
   final VoidCallback onRefresh;
+  final VoidCallback onSwitchNode;
   final IpQuality? quality;
   final bool active;
   final _OutboundMetrics metrics;
@@ -341,6 +359,13 @@ class _ExitRow extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: style.copyWith(color: colorScheme.error),
           )
+        : idleStopped
+        ? Text(
+            appLocalizations.notRunning,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style.copyWith(color: colorScheme.onSurfaceVariant),
+          )
         : SkeletonText(width: 140, style: style);
     return Row(
       spacing: 12,
@@ -365,19 +390,36 @@ class _ExitRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              if (failed)
+              if (failed || activeFailed)
                 SizedBox(
                   height: _chipHeight(large),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      appLocalizations.tapIconToRetry,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: DashboardText.label(context),
-                    ),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          appLocalizations.tapIconToRetry,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: DashboardText.label(context),
+                        ),
+                      ),
+                      if (activeFailed)
+                        PressRegion(
+                          onTap: onSwitchNode,
+                          shape: AppShape.full,
+                          overlay: PressRegion.focusOverlay,
+                          child: DashboardChip(
+                            label: appLocalizations.switchNode,
+                            tone: DashboardChipTone.error,
+                            large: large,
+                          ),
+                        ),
+                    ],
                   ),
                 )
+              else if (idleStopped)
+                SizedBox(height: _chipHeight(large))
               else
                 _IpChips(quality: quality, loading: loading, large: large),
             ],

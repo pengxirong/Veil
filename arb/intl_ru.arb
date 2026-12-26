@@ -1235,5 +1235,12 @@
   "selectHttpRequestHint": "Здесь появятся запрос, ответ и время",
   "httpConditionShows": "Останется запросов: {count}",
   "httpConditionValuesIn": "{field} в списке",
-  "httpConditionTip": "Условия по одному полю объединяются через «или», по разным полям — через «и»."
+  "httpConditionTip": "Условия по одному полю объединяются через «или», по разным полям — через «и».",
+  "realQualityTest": "Реальный тест качества",
+  "qualityTestFirstHandshake": "Первое рукопожатие",
+  "qualityTestAverageRtt": "Средний RTT",
+  "qualityTestSuccessRate": "Успешность",
+  "qualityTestTesting": "Проверка новыми соединениями...",
+  "qualityTestFailed": "Ошибка теста качества",
+  "switchNode": "Сменить узел"
 }

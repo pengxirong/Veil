@@ -73,13 +73,73 @@ void main() {
     },
   );
 
-  test('pins the direct outbound while the proxy is off', () async {
+  test('does not auto-probe direct outbound while the proxy is off', () async {
     when(() => core.outboundIp(any())).thenAnswer((_) async => _answer);
     final container = build(proxied: false);
 
     container.read(outboundIpProbeProvider.notifier).watch(routedOutbound);
+    await pumpEventQueue();
+
+    verifyNever(() => core.outboundIp(any()));
+    expect(
+      container.read(outboundIpProbeProvider).entryOf(routedOutbound).phase,
+      ProbePhase.empty,
+    );
+  });
+
+  test('allows manual refresh to probe direct when the proxy is off', () async {
+    when(() => core.outboundIp(any())).thenAnswer((_) async => _answer);
+    final container = build(proxied: false);
+
+    container.read(outboundIpProbeProvider.notifier).refresh([routedOutbound]);
 
     expect((await asked()).proxyName, directOutbound);
+  });
+
+  test('starts probing once proxy turns on and stops cleanly when off', () async {
+    var epoch = 1;
+    when(() => core.outboundIp(any())).thenAnswer(
+      (_) async => OutboundIpResult(
+        url: 'https://www.cloudflare.com/cdn-cgi/trace',
+        body: 'ip=2.2.2.2\nloc=US\n',
+        chains: const ['HK-01'],
+        coreEpoch: epoch,
+        routeVersion: epoch,
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(outboundIpProbeProvider, (_, _) {});
+    final tracker = container.read(routeTrackerProvider.notifier);
+    tracker.applySnapshot(
+      const RouteSnapshot(coreEpoch: 1, routeVersion: 1, running: false),
+    );
+    container.read(outboundIpProbeProvider.notifier).watch(routedOutbound);
+    await pumpEventQueue();
+    verifyNever(() => core.outboundIp(any()));
+
+    epoch = 2;
+    tracker.applySnapshot(
+      const RouteSnapshot(coreEpoch: 2, routeVersion: 2, running: true),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    verify(() => core.outboundIp(any())).called(1);
+    clearInteractions(core);
+
+    epoch = 3;
+    tracker.applySnapshot(
+      const RouteSnapshot(coreEpoch: 3, routeVersion: 3, running: false),
+    );
+    await pumpEventQueue();
+    expect(
+      container.read(outboundIpProbeProvider).entryOf(routedOutbound).phase,
+      ProbePhase.empty,
+    );
+    verifyNever(() => core.outboundIp(any()));
   });
 
   test('looks a node up through itself', () async {

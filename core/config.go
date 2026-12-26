@@ -2,6 +2,7 @@ package core
 
 import (
 	"errors"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -121,7 +122,128 @@ func withPlatformLimits(cfg *config.Config) *config.Config {
 		log.Warnln("ntp write-to-system ignored: Android does not let apps set the system time")
 		cfg.NTP.WriteToSystem = false
 	}
+	applyTunAddressOverride(cfg)
 	return cfg
+}
+
+var (
+	defaultTunInet4Prefix = netip.MustParsePrefix("172.19.0.1/30")
+	tunInet4Candidates    = []netip.Prefix{
+		netip.MustParsePrefix("172.19.0.1/30"),
+		netip.MustParsePrefix("172.20.0.1/30"),
+		netip.MustParsePrefix("172.21.0.1/30"),
+		netip.MustParsePrefix("172.22.0.1/30"),
+		netip.MustParsePrefix("172.23.0.1/30"),
+		netip.MustParsePrefix("172.24.0.1/30"),
+		netip.MustParsePrefix("172.25.0.1/30"),
+		netip.MustParsePrefix("172.26.0.1/30"),
+		netip.MustParsePrefix("172.27.0.1/30"),
+		netip.MustParsePrefix("172.28.0.1/30"),
+		netip.MustParsePrefix("172.29.0.1/30"),
+		netip.MustParsePrefix("172.30.0.1/30"),
+		netip.MustParsePrefix("172.31.0.1/30"),
+		netip.MustParsePrefix("198.19.0.1/30"),
+		netip.MustParsePrefix("100.64.0.1/30"),
+	}
+)
+
+// mihomo parseTun overwrites Inet4Address with FakeIPRange/30. Apply unconditionally
+// so enabling TUN later via updateConfig/patchTun inherits the isolated subnet.
+func applyTunAddressOverride(cfg *config.Config) {
+	if cfg == nil || cfg.General == nil {
+		return
+	}
+	var fakeIPRange netip.Prefix
+	if cfg.DNS != nil {
+		fakeIPRange = cfg.DNS.FakeIPRange
+	}
+	selected := selectTunInet4Prefix(fakeIPRange)
+	cfg.General.Tun.Inet4Address = []netip.Prefix{selected}
+	cut := selected.Masked()
+	cfg.General.Tun.RouteExcludeAddress = subtractPrefixFromList(cfg.General.Tun.RouteExcludeAddress, cut)
+	cfg.General.Tun.Inet4RouteExcludeAddress = subtractPrefixFromList(cfg.General.Tun.Inet4RouteExcludeAddress, cut)
+}
+
+func selectTunInet4Prefix(fakeIPRange netip.Prefix) netip.Prefix {
+	fake := normalizeIPv4Prefix(fakeIPRange)
+	for _, candidate := range tunInet4Candidates {
+		if !fake.IsValid() || !candidate.Masked().Overlaps(fake) {
+			return candidate
+		}
+	}
+	log.Warnln("tun inet4-address override: fake-ip-range %s overlaps all candidates, falling back to %s", fake, defaultTunInet4Prefix)
+	return defaultTunInet4Prefix
+}
+
+func normalizeIPv4Prefix(p netip.Prefix) netip.Prefix {
+	if !p.IsValid() {
+		return netip.Prefix{}
+	}
+	if p.Addr().Is4In6() && p.Bits() >= 96 {
+		return netip.PrefixFrom(p.Addr().Unmap(), p.Bits()-96).Masked()
+	}
+	return p.Masked()
+}
+
+func subtractPrefixFromList(list []netip.Prefix, cut netip.Prefix) []netip.Prefix {
+	if len(list) == 0 || !cut.IsValid() {
+		return list
+	}
+	cut = cut.Masked()
+	overlaps := false
+	for _, p := range list {
+		if p.IsValid() && p.Overlaps(cut) {
+			overlaps = true
+			break
+		}
+	}
+	if !overlaps {
+		return list
+	}
+	result := make([]netip.Prefix, 0, len(list)+16)
+	for _, p := range list {
+		result = append(result, subtractPrefix(p, cut)...)
+	}
+	if len(result) == 0 {
+		return nil
+	}
+	return result
+}
+
+func subtractPrefix(p, cut netip.Prefix) []netip.Prefix {
+	if !p.IsValid() || !cut.IsValid() {
+		return []netip.Prefix{p}
+	}
+	p = p.Masked()
+	cut = cut.Masked()
+	if !p.Overlaps(cut) {
+		return []netip.Prefix{p}
+	}
+	if cut.Bits() <= p.Bits() {
+		return nil
+	}
+	out := make([]netip.Prefix, 0, cut.Bits()-p.Bits())
+	cur := p
+	for cur.Bits() < cut.Bits() {
+		nextBits := cur.Bits() + 1
+		left := netip.PrefixFrom(cur.Addr(), nextBits)
+		right := netip.PrefixFrom(flipPrefixBit(cur.Addr(), nextBits-1), nextBits)
+		if left.Overlaps(cut) {
+			out = append(out, right)
+			cur = left
+		} else {
+			out = append(out, left)
+			cur = right
+		}
+	}
+	return out
+}
+
+func flipPrefixBit(addr netip.Addr, bitIndex int) netip.Addr {
+	raw := addr.AsSlice()
+	raw[bitIndex/8] ^= 1 << (7 - (bitIndex % 8))
+	flipped, _ := netip.AddrFromSlice(raw)
+	return flipped
 }
 
 func runningConfigPath() string {
@@ -157,6 +279,7 @@ func applyConfig(params *SetupParams) error {
 		if fallbackErr != nil {
 			return err
 		}
+		applyTunAddressOverride(fallback)
 		cfg = fallback
 	}
 

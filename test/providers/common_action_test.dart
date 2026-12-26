@@ -168,5 +168,17 @@ void main() {
         completion(isFalse),
       );
     });
+
+    test('stays disabled even when the setting is enabled', () async {
+      final container = buildContainer();
+      container
+          .read(appSettingProvider.notifier)
+          .update((state) => state.copyWith(autoCheckUpdate: true));
+
+      await expectLater(
+        container.read(commonActionProvider.notifier).autoCheckUpdate(),
+        completion(isFalse),
+      );
+    });
   });
 }

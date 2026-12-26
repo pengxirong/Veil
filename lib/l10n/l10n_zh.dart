@@ -4036,4 +4036,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get httpConditionTip => '同一字段的条件满足其一即可，不同字段的都要满足。';
+
+  @override
+  String get realQualityTest => '真实质量测速';
+
+  @override
+  String get qualityTestFirstHandshake => '首包握手';
+
+  @override
+  String get qualityTestAverageRtt => '平均延迟';
+
+  @override
+  String get qualityTestSuccessRate => '成功率';
+
+  @override
+  String get qualityTestTesting => '正在新建连接实测…';
+
+  @override
+  String get qualityTestFailed => '质量测速失败';
+
+  @override
+  String get switchNode => '切换节点';
 }

@@ -9279,6 +9279,573 @@ as int?,
 
 
 /// @nodoc
+mixin _$QualityTestParams {
+
+@JsonKey(name: 'proxy-name') String get proxyName;@JsonKey(name: 'test-url') String get testUrl; int get timeout; int get count;
+/// Create a copy of QualityTestParams
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$QualityTestParamsCopyWith<QualityTestParams> get copyWith => _$QualityTestParamsCopyWithImpl<QualityTestParams>(this as QualityTestParams, _$identity);
+
+  /// Serializes this QualityTestParams to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as QualityTestParams;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is QualityTestParams&&(identical(other.proxyName, _this.proxyName) || other.proxyName == _this.proxyName)&&(identical(other.testUrl, _this.testUrl) || other.testUrl == _this.testUrl)&&(identical(other.timeout, _this.timeout) || other.timeout == _this.timeout)&&(identical(other.count, _this.count) || other.count == _this.count));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as QualityTestParams;
+  return Object.hash(runtimeType,_this.proxyName,_this.testUrl,_this.timeout,_this.count);
+}
+
+@override
+String toString() {
+  final _this = this as QualityTestParams;
+  return 'QualityTestParams(proxyName: ${_this.proxyName}, testUrl: ${_this.testUrl}, timeout: ${_this.timeout}, count: ${_this.count})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $QualityTestParamsCopyWith<$Res>  {
+  factory $QualityTestParamsCopyWith(QualityTestParams value, $Res Function(QualityTestParams) _then) = _$QualityTestParamsCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(name: 'proxy-name') String proxyName,@JsonKey(name: 'test-url') String testUrl, int timeout, int count
+});
+
+
+
+
+}
+/// @nodoc
+class _$QualityTestParamsCopyWithImpl<$Res>
+    implements $QualityTestParamsCopyWith<$Res> {
+  _$QualityTestParamsCopyWithImpl(this._self, this._then);
+
+  final QualityTestParams _self;
+  final $Res Function(QualityTestParams) _then;
+
+/// Create a copy of QualityTestParams
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? proxyName = null,Object? testUrl = null,Object? timeout = null,Object? count = null,}) {
+  return _then(QualityTestParams(
+proxyName: null == proxyName ? _self.proxyName : proxyName // ignore: cast_nullable_to_non_nullable
+as String,testUrl: null == testUrl ? _self.testUrl : testUrl // ignore: cast_nullable_to_non_nullable
+as String,timeout: null == timeout ? _self.timeout : timeout // ignore: cast_nullable_to_non_nullable
+as int,count: null == count ? _self.count : count // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [QualityTestParams].
+extension QualityTestParamsPatterns on QualityTestParams {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _QualityTestParams value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _QualityTestParams() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _QualityTestParams value)  $default,){
+final _that = this;
+switch (_that) {
+case _QualityTestParams():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _QualityTestParams value)?  $default,){
+final _that = this;
+switch (_that) {
+case _QualityTestParams() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'proxy-name')  String proxyName, @JsonKey(name: 'test-url')  String testUrl,  int timeout,  int count)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _QualityTestParams() when $default != null:
+return $default(_that.proxyName,_that.testUrl,_that.timeout,_that.count);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'proxy-name')  String proxyName, @JsonKey(name: 'test-url')  String testUrl,  int timeout,  int count)  $default,) {final _that = this;
+switch (_that) {
+case _QualityTestParams():
+return $default(_that.proxyName,_that.testUrl,_that.timeout,_that.count);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'proxy-name')  String proxyName, @JsonKey(name: 'test-url')  String testUrl,  int timeout,  int count)?  $default,) {final _that = this;
+switch (_that) {
+case _QualityTestParams() when $default != null:
+return $default(_that.proxyName,_that.testUrl,_that.timeout,_that.count);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _QualityTestParams implements QualityTestParams {
+  const _QualityTestParams({@JsonKey(name: 'proxy-name') required this.proxyName, @JsonKey(name: 'test-url') required this.testUrl, required this.timeout, this.count = 3});
+  factory _QualityTestParams.fromJson(Map<String, dynamic> json) => _$QualityTestParamsFromJson(json);
+
+@override@JsonKey(name: 'proxy-name') final  String proxyName;
+@override@JsonKey(name: 'test-url') final  String testUrl;
+@override final  int timeout;
+@override@JsonKey() final  int count;
+
+/// Create a copy of QualityTestParams
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$QualityTestParamsCopyWith<_QualityTestParams> get copyWith => __$QualityTestParamsCopyWithImpl<_QualityTestParams>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$QualityTestParamsToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _QualityTestParams&&(identical(other.proxyName, proxyName) || other.proxyName == proxyName)&&(identical(other.testUrl, testUrl) || other.testUrl == testUrl)&&(identical(other.timeout, timeout) || other.timeout == timeout)&&(identical(other.count, count) || other.count == count));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,proxyName,testUrl,timeout,count);
+}
+
+@override
+String toString() {
+    return 'QualityTestParams(proxyName: $proxyName, testUrl: $testUrl, timeout: $timeout, count: $count)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$QualityTestParamsCopyWith<$Res> implements $QualityTestParamsCopyWith<$Res> {
+  factory _$QualityTestParamsCopyWith(_QualityTestParams value, $Res Function(_QualityTestParams) _then) = __$QualityTestParamsCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(name: 'proxy-name') String proxyName,@JsonKey(name: 'test-url') String testUrl, int timeout, int count
+});
+
+
+
+
+}
+/// @nodoc
+class __$QualityTestParamsCopyWithImpl<$Res>
+    implements _$QualityTestParamsCopyWith<$Res> {
+  __$QualityTestParamsCopyWithImpl(this._self, this._then);
+
+  final _QualityTestParams _self;
+  final $Res Function(_QualityTestParams) _then;
+
+/// Create a copy of QualityTestParams
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? proxyName = null,Object? testUrl = null,Object? timeout = null,Object? count = null,}) {
+  return _then(_QualityTestParams(
+proxyName: null == proxyName ? _self.proxyName : proxyName // ignore: cast_nullable_to_non_nullable
+as String,testUrl: null == testUrl ? _self.testUrl : testUrl // ignore: cast_nullable_to_non_nullable
+as String,timeout: null == timeout ? _self.timeout : timeout // ignore: cast_nullable_to_non_nullable
+as int,count: null == count ? _self.count : count // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$ProxyQualityResult {
+
+ String get name; String get url;@JsonKey(name: 'first-handshake-ms') int get firstHandshakeMs;@JsonKey(name: 'avg-rtt-ms') int get avgRttMs;@JsonKey(name: 'success-count') int get successCount;@JsonKey(name: 'total-count') int get totalCount; String? get error;
+/// Create a copy of ProxyQualityResult
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ProxyQualityResultCopyWith<ProxyQualityResult> get copyWith => _$ProxyQualityResultCopyWithImpl<ProxyQualityResult>(this as ProxyQualityResult, _$identity);
+
+  /// Serializes this ProxyQualityResult to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as ProxyQualityResult;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ProxyQualityResult&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.firstHandshakeMs, _this.firstHandshakeMs) || other.firstHandshakeMs == _this.firstHandshakeMs)&&(identical(other.avgRttMs, _this.avgRttMs) || other.avgRttMs == _this.avgRttMs)&&(identical(other.successCount, _this.successCount) || other.successCount == _this.successCount)&&(identical(other.totalCount, _this.totalCount) || other.totalCount == _this.totalCount)&&(identical(other.error, _this.error) || other.error == _this.error));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as ProxyQualityResult;
+  return Object.hash(runtimeType,_this.name,_this.url,_this.firstHandshakeMs,_this.avgRttMs,_this.successCount,_this.totalCount,_this.error);
+}
+
+@override
+String toString() {
+  final _this = this as ProxyQualityResult;
+  return 'ProxyQualityResult(name: ${_this.name}, url: ${_this.url}, firstHandshakeMs: ${_this.firstHandshakeMs}, avgRttMs: ${_this.avgRttMs}, successCount: ${_this.successCount}, totalCount: ${_this.totalCount}, error: ${_this.error})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ProxyQualityResultCopyWith<$Res>  {
+  factory $ProxyQualityResultCopyWith(ProxyQualityResult value, $Res Function(ProxyQualityResult) _then) = _$ProxyQualityResultCopyWithImpl;
+@useResult
+$Res call({
+ String name, String url,@JsonKey(name: 'first-handshake-ms') int firstHandshakeMs,@JsonKey(name: 'avg-rtt-ms') int avgRttMs,@JsonKey(name: 'success-count') int successCount,@JsonKey(name: 'total-count') int totalCount, String? error
+});
+
+
+
+
+}
+/// @nodoc
+class _$ProxyQualityResultCopyWithImpl<$Res>
+    implements $ProxyQualityResultCopyWith<$Res> {
+  _$ProxyQualityResultCopyWithImpl(this._self, this._then);
+
+  final ProxyQualityResult _self;
+  final $Res Function(ProxyQualityResult) _then;
+
+/// Create a copy of ProxyQualityResult
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? url = null,Object? firstHandshakeMs = null,Object? avgRttMs = null,Object? successCount = null,Object? totalCount = null,Object? error = freezed,}) {
+  return _then(ProxyQualityResult(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
+as String,firstHandshakeMs: null == firstHandshakeMs ? _self.firstHandshakeMs : firstHandshakeMs // ignore: cast_nullable_to_non_nullable
+as int,avgRttMs: null == avgRttMs ? _self.avgRttMs : avgRttMs // ignore: cast_nullable_to_non_nullable
+as int,successCount: null == successCount ? _self.successCount : successCount // ignore: cast_nullable_to_non_nullable
+as int,totalCount: null == totalCount ? _self.totalCount : totalCount // ignore: cast_nullable_to_non_nullable
+as int,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [ProxyQualityResult].
+extension ProxyQualityResultPatterns on ProxyQualityResult {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _ProxyQualityResult value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _ProxyQualityResult() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _ProxyQualityResult value)  $default,){
+final _that = this;
+switch (_that) {
+case _ProxyQualityResult():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _ProxyQualityResult value)?  $default,){
+final _that = this;
+switch (_that) {
+case _ProxyQualityResult() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  String url, @JsonKey(name: 'first-handshake-ms')  int firstHandshakeMs, @JsonKey(name: 'avg-rtt-ms')  int avgRttMs, @JsonKey(name: 'success-count')  int successCount, @JsonKey(name: 'total-count')  int totalCount,  String? error)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _ProxyQualityResult() when $default != null:
+return $default(_that.name,_that.url,_that.firstHandshakeMs,_that.avgRttMs,_that.successCount,_that.totalCount,_that.error);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  String url, @JsonKey(name: 'first-handshake-ms')  int firstHandshakeMs, @JsonKey(name: 'avg-rtt-ms')  int avgRttMs, @JsonKey(name: 'success-count')  int successCount, @JsonKey(name: 'total-count')  int totalCount,  String? error)  $default,) {final _that = this;
+switch (_that) {
+case _ProxyQualityResult():
+return $default(_that.name,_that.url,_that.firstHandshakeMs,_that.avgRttMs,_that.successCount,_that.totalCount,_that.error);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  String url, @JsonKey(name: 'first-handshake-ms')  int firstHandshakeMs, @JsonKey(name: 'avg-rtt-ms')  int avgRttMs, @JsonKey(name: 'success-count')  int successCount, @JsonKey(name: 'total-count')  int totalCount,  String? error)?  $default,) {final _that = this;
+switch (_that) {
+case _ProxyQualityResult() when $default != null:
+return $default(_that.name,_that.url,_that.firstHandshakeMs,_that.avgRttMs,_that.successCount,_that.totalCount,_that.error);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _ProxyQualityResult implements ProxyQualityResult {
+  const _ProxyQualityResult({this.name = '', this.url = '', @JsonKey(name: 'first-handshake-ms') this.firstHandshakeMs = 0, @JsonKey(name: 'avg-rtt-ms') this.avgRttMs = 0, @JsonKey(name: 'success-count') this.successCount = 0, @JsonKey(name: 'total-count') this.totalCount = 0, this.error});
+  factory _ProxyQualityResult.fromJson(Map<String, dynamic> json) => _$ProxyQualityResultFromJson(json);
+
+@override@JsonKey() final  String name;
+@override@JsonKey() final  String url;
+@override@JsonKey(name: 'first-handshake-ms') final  int firstHandshakeMs;
+@override@JsonKey(name: 'avg-rtt-ms') final  int avgRttMs;
+@override@JsonKey(name: 'success-count') final  int successCount;
+@override@JsonKey(name: 'total-count') final  int totalCount;
+@override final  String? error;
+
+/// Create a copy of ProxyQualityResult
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$ProxyQualityResultCopyWith<_ProxyQualityResult> get copyWith => __$ProxyQualityResultCopyWithImpl<_ProxyQualityResult>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ProxyQualityResultToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ProxyQualityResult&&(identical(other.name, name) || other.name == name)&&(identical(other.url, url) || other.url == url)&&(identical(other.firstHandshakeMs, firstHandshakeMs) || other.firstHandshakeMs == firstHandshakeMs)&&(identical(other.avgRttMs, avgRttMs) || other.avgRttMs == avgRttMs)&&(identical(other.successCount, successCount) || other.successCount == successCount)&&(identical(other.totalCount, totalCount) || other.totalCount == totalCount)&&(identical(other.error, error) || other.error == error));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,name,url,firstHandshakeMs,avgRttMs,successCount,totalCount,error);
+}
+
+@override
+String toString() {
+    return 'ProxyQualityResult(name: $name, url: $url, firstHandshakeMs: $firstHandshakeMs, avgRttMs: $avgRttMs, successCount: $successCount, totalCount: $totalCount, error: $error)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$ProxyQualityResultCopyWith<$Res> implements $ProxyQualityResultCopyWith<$Res> {
+  factory _$ProxyQualityResultCopyWith(_ProxyQualityResult value, $Res Function(_ProxyQualityResult) _then) = __$ProxyQualityResultCopyWithImpl;
+@override @useResult
+$Res call({
+ String name, String url,@JsonKey(name: 'first-handshake-ms') int firstHandshakeMs,@JsonKey(name: 'avg-rtt-ms') int avgRttMs,@JsonKey(name: 'success-count') int successCount,@JsonKey(name: 'total-count') int totalCount, String? error
+});
+
+
+
+
+}
+/// @nodoc
+class __$ProxyQualityResultCopyWithImpl<$Res>
+    implements _$ProxyQualityResultCopyWith<$Res> {
+  __$ProxyQualityResultCopyWithImpl(this._self, this._then);
+
+  final _ProxyQualityResult _self;
+  final $Res Function(_ProxyQualityResult) _then;
+
+/// Create a copy of ProxyQualityResult
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? url = null,Object? firstHandshakeMs = null,Object? avgRttMs = null,Object? successCount = null,Object? totalCount = null,Object? error = freezed,}) {
+  return _then(_ProxyQualityResult(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
+as String,firstHandshakeMs: null == firstHandshakeMs ? _self.firstHandshakeMs : firstHandshakeMs // ignore: cast_nullable_to_non_nullable
+as int,avgRttMs: null == avgRttMs ? _self.avgRttMs : avgRttMs // ignore: cast_nullable_to_non_nullable
+as int,successCount: null == successCount ? _self.successCount : successCount // ignore: cast_nullable_to_non_nullable
+as int,totalCount: null == totalCount ? _self.totalCount : totalCount // ignore: cast_nullable_to_non_nullable
+as int,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$OutboundIpParams {
 
 @JsonKey(name: 'proxy-name') String get proxyName; List<String> get urls; int get timeout;

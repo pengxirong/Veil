@@ -4161,4 +4161,25 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get httpConditionTip =>
       '같은 필드의 조건은 하나만 맞으면 되고, 다른 필드의 조건은 모두 맞아야 합니다.';
+
+  @override
+  String get realQualityTest => '실제 품질 테스트';
+
+  @override
+  String get qualityTestFirstHandshake => '첫 핸드셰이크';
+
+  @override
+  String get qualityTestAverageRtt => '평균 RTT';
+
+  @override
+  String get qualityTestSuccessRate => '성공률';
+
+  @override
+  String get qualityTestTesting => '새 연결로 테스트 중...';
+
+  @override
+  String get qualityTestFailed => '품질 테스트 실패';
+
+  @override
+  String get switchNode => '노드 전환';
 }

@@ -4288,4 +4288,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get httpConditionTip =>
       'Conditions on one field match any of them, on different fields all.';
+
+  @override
+  String get realQualityTest => 'Real quality test';
+
+  @override
+  String get qualityTestFirstHandshake => 'First handshake';
+
+  @override
+  String get qualityTestAverageRtt => 'Average RTT';
+
+  @override
+  String get qualityTestSuccessRate => 'Success rate';
+
+  @override
+  String get qualityTestTesting => 'Testing with fresh connections...';
+
+  @override
+  String get qualityTestFailed => 'Quality test failed';
+
+  @override
+  String get switchNode => 'Switch node';
 }

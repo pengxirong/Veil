@@ -67,6 +67,17 @@ void main() {
       expect(profile.url, isEmpty);
       expect(profile.realAutoUpdate, false);
     });
+
+    test('normal url profile disables auto update by default', () {
+      final profile = Profile.normal(
+        label: 'Sub',
+        url: 'https://example.com/sub.yaml',
+      );
+
+      expect(profile.type, ProfileType.url);
+      expect(profile.autoUpdate, false);
+      expect(profile.realAutoUpdate, false);
+    });
   });
 
   group('ProfileExtension', () {

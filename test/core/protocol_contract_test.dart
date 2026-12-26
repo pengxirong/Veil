@@ -46,6 +46,14 @@ class _RecordingCoreHandler extends CoreHandlerInterface {
         'url': 'https://example.com',
         'value': 42,
       },
+      CoreMethod.proxyQualityTest => {
+        'name': 'HK-01',
+        'url': 'https://example.com',
+        'first-handshake-ms': 180,
+        'avg-rtt-ms': 155,
+        'success-count': 3,
+        'total-count': 3,
+      },
       CoreMethod.ruleList => {
         'rules': [
           {'type': 'DOMAIN-SUFFIX', 'payload': 'example.com', 'target': 'A'},
@@ -309,6 +317,25 @@ void main() {
         timeout: 8000,
       ),
     );
+    final quality = await handler.testProxyQuality(
+      const QualityTestParams(
+        proxyName: 'HK-01',
+        testUrl: 'https://example.com',
+        timeout: 8000,
+        count: 3,
+      ),
+    );
+    expect(
+      quality,
+      const ProxyQualityResult(
+        name: 'HK-01',
+        url: 'https://example.com',
+        firstHandshakeMs: 180,
+        avgRttMs: 155,
+        successCount: 3,
+        totalCount: 3,
+      ),
+    );
     await handler.clearEffect(42);
     await handler.getTraffic(true);
     await handler.closeConnection('connection-1');
@@ -349,6 +376,12 @@ void main() {
       'proxy-name': 'DIRECT',
       'test-url': 'https://example.com',
       'timeout': 8000,
+    });
+    expect(handler.calls[CoreMethod.proxyQualityTest], {
+      'proxy-name': 'HK-01',
+      'test-url': 'https://example.com',
+      'timeout': 8000,
+      'count': 3,
     });
     expect(handler.calls[CoreMethod.profileClearEffect], {'profile-id': 42});
     expect(handler.calls[CoreMethod.trafficCurrent], {'only-proxy': true});

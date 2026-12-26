@@ -4335,4 +4335,25 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get httpConditionTip =>
       'Las condiciones de un mismo campo se cumplen con una de ellas; las de campos distintos, todas.';
+
+  @override
+  String get realQualityTest => 'Prueba de calidad real';
+
+  @override
+  String get qualityTestFirstHandshake => 'Primer handshake';
+
+  @override
+  String get qualityTestAverageRtt => 'RTT promedio';
+
+  @override
+  String get qualityTestSuccessRate => 'Tasa de éxito';
+
+  @override
+  String get qualityTestTesting => 'Probando con conexiones nuevas...';
+
+  @override
+  String get qualityTestFailed => 'Falló la prueba de calidad';
+
+  @override
+  String get switchNode => 'Cambiar nodo';
 }

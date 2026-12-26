@@ -26,17 +26,10 @@ class AboutView extends ConsumerWidget {
   ];
 
   Future<void> _checkUpdate(BuildContext context, WidgetRef ref) async {
-    if (ref.read(loadingProvider(LoadingTag.checkUpdate))) return;
-    final commonAction = ref.read(commonActionProvider.notifier);
-    final channel = ref.read(appSettingProvider).updateChannel;
-    final result = await globalState.loadingRun(
-      () async => (release: await request.checkForUpdate(channel)),
-      title: context.appLocalizations.checkUpdate,
-      tag: LoadingTag.checkUpdate,
-    );
-    if (result == null) return;
     unawaited(
-      commonAction.checkUpdateResultHandle(data: result.release, isUser: true),
+      ref
+          .read(commonActionProvider.notifier)
+          .checkUpdateResultHandle(isUser: true),
     );
   }
 
@@ -94,12 +87,10 @@ class AboutView extends ConsumerWidget {
                 leading: const _GlyphBadge(glyph: AppGlyphs.autoCheckUpdate),
                 minHeight: badgeRowHeight,
                 title: (l) => l.autoCheckUpdate,
-                selector: appSettingProvider.select(
-                  (state) => state.autoCheckUpdate,
-                ),
-                onChanged: (ref, value) => ref
+                selector: appSettingProvider.select((_) => false),
+                onChanged: (ref, _) => ref
                     .read(appSettingProvider.notifier)
-                    .update((state) => state.copyWith(autoCheckUpdate: value)),
+                    .update((state) => state.copyWith(autoCheckUpdate: false)),
               ),
               ConfigOptionsItem<UpdateChannel>(
                 leading: const _GlyphBadge(glyph: AppGlyphs.updateChannel),

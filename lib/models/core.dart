@@ -525,6 +525,35 @@ abstract class Delay with _$Delay {
 }
 
 @freezed
+abstract class QualityTestParams with _$QualityTestParams {
+  const factory QualityTestParams({
+    @JsonKey(name: 'proxy-name') required String proxyName,
+    @JsonKey(name: 'test-url') required String testUrl,
+    required int timeout,
+    @Default(3) int count,
+  }) = _QualityTestParams;
+
+  factory QualityTestParams.fromJson(Map<String, Object?> json) =>
+      _$QualityTestParamsFromJson(json);
+}
+
+@freezed
+abstract class ProxyQualityResult with _$ProxyQualityResult {
+  const factory ProxyQualityResult({
+    @Default('') String name,
+    @Default('') String url,
+    @JsonKey(name: 'first-handshake-ms') @Default(0) int firstHandshakeMs,
+    @JsonKey(name: 'avg-rtt-ms') @Default(0) int avgRttMs,
+    @JsonKey(name: 'success-count') @Default(0) int successCount,
+    @JsonKey(name: 'total-count') @Default(0) int totalCount,
+    String? error,
+  }) = _ProxyQualityResult;
+
+  factory ProxyQualityResult.fromJson(Map<String, Object?> json) =>
+      _$ProxyQualityResultFromJson(json);
+}
+
+@freezed
 abstract class OutboundIpParams with _$OutboundIpParams {
   const factory OutboundIpParams({
     @JsonKey(name: 'proxy-name') @Default('') String proxyName,

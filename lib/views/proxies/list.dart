@@ -6,6 +6,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -32,11 +33,38 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
   int _columns = 1;
   int _groupColumns = 1;
   double _gap = 0;
+  bool _initialAutoScrollDone = false;
+  bool _userScrolled = false;
 
   @override
   void initState() {
     super.initState();
     _controller = sheetScrollController(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _autoScrollInitialSelected();
+    });
+  }
+
+  void _autoScrollInitialSelected() {
+    if (!mounted || _initialAutoScrollDone || _userScrolled) {
+      return;
+    }
+    final isSearching = SearchQuery(
+      ref.read(queryProvider(QueryTag.proxies)),
+    ).isNotEmpty;
+    if (isSearching) {
+      _initialAutoScrollDone = true;
+      return;
+    }
+    final state = ref.read(proxiesListStateProvider);
+    final currentGroupName = ref.read(currentProfileProvider)?.currentGroupName;
+    if (state.groups.isEmpty ||
+        currentGroupName == null ||
+        !state.currentUnfoldSet.contains(currentGroupName)) {
+      return;
+    }
+    _initialAutoScrollDone = true;
+    _scrollToGroupSelected(currentGroupName);
   }
 
   @override
@@ -212,10 +240,17 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
                 onChange: _handleChange,
                 onScrollToSelected: _scrollToGroupSelected,
               );
-              return Scrollbar(
-                controller: _controller,
-                thumbVisibility: true,
-                child: CustomScrollView(
+              return NotificationListener<UserScrollNotification>(
+                onNotification: (notification) {
+                  if (notification.direction != ScrollDirection.idle) {
+                    _userScrolled = true;
+                  }
+                  return false;
+                },
+                child: Scrollbar(
+                  controller: _controller,
+                  thumbVisibility: true,
+                  child: CustomScrollView(
                   key: proxiesListStoreKey,
                   controller: _controller,
                   slivers: [
@@ -262,7 +297,8 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
                     ),
                   ],
                 ),
-              );
+              ),
+            );
             },
           ),
         );

@@ -42,7 +42,7 @@ _Profile _$ProfileFromJson(Map<String, dynamic> json) => _Profile(
       : SubscriptionInfo.fromJson(
           json['subscriptionInfo'] as Map<String, dynamic>,
         ),
-  autoUpdate: json['autoUpdate'] as bool? ?? true,
+  autoUpdate: json['autoUpdate'] as bool? ?? false,
   selectedMap:
       (json['selectedMap'] as Map<String, dynamic>?)?.map(
         (k, e) => MapEntry(k, e as String),

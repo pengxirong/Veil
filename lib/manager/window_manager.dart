@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/launch.dart';
+import 'package:fl_clash/common/window.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/config.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -34,6 +35,7 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   StreamSubscription<ProcessSignal>? _terminateSubscription;
   int _windowGeometryRevision = 0;
   int _windowBlurRevision = 0;
+  bool _windowMinimized = false;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +61,7 @@ class _WindowContainerState extends ConsumerState<WindowManager>
       }
     }, fireImmediately: true);
     desktopWindow.addListener(this);
+    window?.shown.addListener(_syncWindowVisibility);
     _terminateSubscription = widget.terminateSignals?.listen(
       (_) => unawaited(onWindowShouldTerminate()),
     );
@@ -109,6 +112,8 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   @override
   void onWindowActivate() {
     super.onWindowActivate();
+    _windowMinimized = false;
+    _syncWindowVisibility();
     unawaited(windowPort?.show());
   }
 
@@ -164,6 +169,8 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   @override
   void onWindowMaximize() {
     _invalidateWindowGeometryCapture();
+    _windowMinimized = false;
+    _syncWindowVisibility();
     super.onWindowMaximize();
     if (system.isWindows) {
       unawaited(desktopWindow.setRoundedCorners(false));
@@ -191,9 +198,19 @@ class _WindowContainerState extends ConsumerState<WindowManager>
     _scheduleWindowGeometryCapture();
   }
 
+  void _syncWindowVisibility() {
+    if (!mounted) {
+      return;
+    }
+    final shown = window?.shown.value ?? true;
+    ref.read(appVisibleProvider.notifier).shown = shown && !_windowMinimized;
+  }
+
   @override
   void onWindowMinimize() async {
     _invalidateWindowGeometryCapture();
+    _windowMinimized = true;
+    _syncWindowVisibility();
     ref.read(storeActionProvider.notifier).savePreferencesDebounce();
     super.onWindowMinimize();
   }
@@ -201,12 +218,15 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   @override
   void onWindowRestore() {
     super.onWindowRestore();
+    _windowMinimized = false;
+    _syncWindowVisibility();
     _scheduleWindowGeometryCapture();
   }
 
   @override
   void dispose() {
     _invalidateWindowGeometryCapture();
+    window?.shown.removeListener(_syncWindowVisibility);
     unawaited(_terminateSubscription?.cancel());
     desktopWindow.removeListener(this);
     super.dispose();

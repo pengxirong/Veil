@@ -1421,5 +1421,12 @@
       }
     }
   },
-  "httpConditionTip": "Conditions on one field match any of them, on different fields all."
+  "httpConditionTip": "Conditions on one field match any of them, on different fields all.",
+  "realQualityTest": "Real quality test",
+  "qualityTestFirstHandshake": "First handshake",
+  "qualityTestAverageRtt": "Average RTT",
+  "qualityTestSuccessRate": "Success rate",
+  "qualityTestTesting": "Testing with fresh connections...",
+  "qualityTestFailed": "Quality test failed",
+  "switchNode": "Switch node"
 }

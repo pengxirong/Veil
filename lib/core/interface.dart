@@ -203,6 +203,24 @@ abstract class CoreHandlerInterface {
     );
   }
 
+  Future<ProxyQualityResult> testProxyQuality(QualityTestParams params) {
+    final effectiveCount = params.count == 0
+        ? defaultQualityTestCount
+        : params.count.clamp(1, maxQualityTestCount);
+    final effectiveTimeout = params.timeout <= 0
+        ? 5000
+        : params.timeout.clamp(1, 30000);
+    return _query(
+      CoreMethod.proxyQualityTest,
+      _model(ProxyQualityResult.fromJson),
+      arguments: params.toJson(),
+      timeout: coreGuardFor(
+        effectiveTimeout,
+        budgetFactor: effectiveCount + 1,
+      ),
+    );
+  }
+
   Future<Map<int, String>> validateProxies(List<Map<String, dynamic>> proxies) {
     return _query(
       CoreMethod.proxyValidate,

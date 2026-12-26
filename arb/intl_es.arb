@@ -1235,5 +1235,12 @@
   "selectHttpRequestHint": "Aquí aparecerán su solicitud, su respuesta y sus tiempos",
   "httpConditionShows": "Solicitudes mostradas: {count}",
   "httpConditionValuesIn": "{field} en la lista",
-  "httpConditionTip": "Las condiciones de un mismo campo se cumplen con una de ellas; las de campos distintos, todas."
+  "httpConditionTip": "Las condiciones de un mismo campo se cumplen con una de ellas; las de campos distintos, todas.",
+  "realQualityTest": "Prueba de calidad real",
+  "qualityTestFirstHandshake": "Primer handshake",
+  "qualityTestAverageRtt": "RTT promedio",
+  "qualityTestSuccessRate": "Tasa de éxito",
+  "qualityTestTesting": "Probando con conexiones nuevas...",
+  "qualityTestFailed": "Falló la prueba de calidad",
+  "switchNode": "Cambiar nodo"
 }

@@ -1235,5 +1235,12 @@
   "selectHttpRequestHint": "Sa requête, sa réponse et ses temps s’affichent ici",
   "httpConditionShows": "Requêtes affichées : {count}",
   "httpConditionValuesIn": "{field} dans la liste",
-  "httpConditionTip": "Les conditions d’un même champ en demandent une seule, celles de champs différents toutes."
+  "httpConditionTip": "Les conditions d’un même champ en demandent une seule, celles de champs différents toutes.",
+  "realQualityTest": "Test de qualité réel",
+  "qualityTestFirstHandshake": "Premier handshake",
+  "qualityTestAverageRtt": "RTT moyen",
+  "qualityTestSuccessRate": "Taux de réussite",
+  "qualityTestTesting": "Test avec de nouvelles connexions...",
+  "qualityTestFailed": "Échec du test de qualité",
+  "switchNode": "Changer de nœud"
 }
