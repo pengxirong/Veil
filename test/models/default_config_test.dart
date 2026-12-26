@@ -17,6 +17,16 @@ void main() {
       final tun = patch.tun;
 
       // Changed factory defaults.
+      expect(defaultDashboardWidgets, const [
+        DashboardWidget.currentOutbound,
+        DashboardWidget.outboundMode,
+        DashboardWidget.vpnButton,
+        DashboardWidget.networkTakeover,
+        DashboardWidget.serviceStatus,
+        DashboardWidget.memoryInfo,
+      ]);
+      expect(platformDefaultDashboardWidgets, defaultDashboardWidgets);
+      expect(app.dashboardWidgets, defaultDashboardWidgets);
       expect(defaultDelayTestTimeout, 2000);
       expect(delayTestTimeoutOptions, contains(defaultDelayTestTimeout));
       expect(app.delayTestTimeout, 2000);
@@ -240,6 +250,59 @@ void main() {
       expect(Tun.fromJson({'mtu': -1}).mtu, 1500);
       expect(Tun.fromJson({'mtu': null}).mtu, 1500);
       expect(Tun.fromJson({'stack': null}).stack, TunStack.mixed);
+    });
+
+    test('default dashboard shows the 5 pinned cards per platform and keeps the rest addable', () {
+      const hiddenCards = {
+        DashboardWidget.networkSpeed,
+        DashboardWidget.profiles,
+        DashboardWidget.proxyGroups,
+        DashboardWidget.connectionStats,
+        DashboardWidget.intranetIp,
+      };
+      final expectedByPlatform = <SupportPlatform, List<DashboardWidget>>{
+        SupportPlatform.Android: const [
+          DashboardWidget.currentOutbound,
+          DashboardWidget.outboundMode,
+          DashboardWidget.vpnButton,
+          DashboardWidget.serviceStatus,
+          DashboardWidget.memoryInfo,
+        ],
+        for (final platform in desktopPlatforms)
+          platform: const [
+            DashboardWidget.currentOutbound,
+            DashboardWidget.outboundMode,
+            DashboardWidget.networkTakeover,
+            DashboardWidget.serviceStatus,
+            DashboardWidget.memoryInfo,
+          ],
+      };
+
+      expect(dashboardWidgetsFromJson(null), defaultDashboardWidgets);
+      for (final entry in expectedByPlatform.entries) {
+        final platform = entry.key;
+        final shown = [
+          for (final widget in defaultDashboardWidgets)
+            if (widget.platforms.contains(platform)) widget,
+        ];
+        final addable = {
+          for (final widget in DashboardWidget.values)
+            if (widget.platforms.contains(platform) && !shown.contains(widget))
+              widget,
+        };
+        expect(shown, entry.value, reason: 'shown on $platform');
+        expect(addable, hiddenCards, reason: 'addable on $platform');
+        expect(shown.toSet().intersection(addable), isEmpty);
+      }
+
+      // Manually added hidden cards remain intact when deserialized.
+      expect(
+        dashboardWidgetsFromJson([
+          DashboardWidget.currentOutbound.name,
+          for (final card in hiddenCards) card.name,
+        ]),
+        [DashboardWidget.currentOutbound, ...hiddenCards],
+      );
     });
 
     test('coreGuardFor stays well above the default timeout', () {

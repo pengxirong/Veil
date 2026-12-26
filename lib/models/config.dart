@@ -138,28 +138,18 @@ final List<HotKeyAction> defaultHotKeyActions = system.isWindows
 
 const List<DashboardWidget> defaultDashboardWidgets = [
   DashboardWidget.currentOutbound,
-  DashboardWidget.networkSpeed,
   DashboardWidget.outboundMode,
   DashboardWidget.vpnButton,
   DashboardWidget.networkTakeover,
-  DashboardWidget.intranetIp,
   DashboardWidget.serviceStatus,
-  DashboardWidget.profiles,
-  DashboardWidget.proxyGroups,
-  DashboardWidget.connectionStats,
+  DashboardWidget.memoryInfo,
 ];
 
-/// A phone starts without the VPN switch and the diagnostic cards, which stay
-/// addable. The field default keeps the shared list because it must be const.
-final List<DashboardWidget> platformDefaultDashboardWidgets = system.isAndroid
-    ? const [
-        DashboardWidget.currentOutbound,
-        DashboardWidget.networkSpeed,
-        DashboardWidget.outboundMode,
-        DashboardWidget.profiles,
-        DashboardWidget.proxyGroups,
-      ]
-    : defaultDashboardWidgets;
+/// Both platforms share the default list and filter by
+/// [DashboardWidget.platforms], keeping the other platform's toggle card
+/// intact across syncs.
+const List<DashboardWidget> platformDefaultDashboardWidgets =
+    defaultDashboardWidgets;
 
 const _legacyDefaultDashboardWidgets = {
   'networkSpeed',
@@ -562,7 +552,7 @@ abstract class Config with _$Config {
       return Config(
         themeProps: defaultThemeProps,
         hotKeyActions: defaultHotKeyActions,
-        appSettingProps: AppSettingProps(
+        appSettingProps: const AppSettingProps(
           dashboardWidgets: platformDefaultDashboardWidgets,
         ),
         networkProps: NetworkProps(bypassDomain: platformDefaultBypassDomain),

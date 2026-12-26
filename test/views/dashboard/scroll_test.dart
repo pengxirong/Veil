@@ -76,6 +76,9 @@ void main() {
   testWidgets('a phone card out of view stops its tickers until it is back', (
     tester,
   ) async {
+    container
+        .read(appSettingProvider.notifier)
+        .update((state) => state.copyWith(dashboardWidgets: DashboardWidget.values));
     final position = await pumpDashboard(
       tester,
       const Size(412, 700),
