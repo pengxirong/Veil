@@ -47,6 +47,7 @@ void main() {
       expect(vpn.systemProxy, false);
       expect(vpn.allowBypass, false);
       expect(vpn.dnsHijacking, true);
+      expect(tun.enable, !Platform.isAndroid);
       expect(tun.stack, platformDefaultTunStack);
       expect(defaultTunStackFor(isAndroid: true), TunStack.mips);
       expect(defaultTunStackFor(isAndroid: false), TunStack.mixed);
@@ -54,10 +55,64 @@ void main() {
         platformDefaultTunStack,
         Platform.isAndroid ? TunStack.mips : TunStack.mixed,
       );
+      expect(defaultTunEnableFor(isAndroid: true), false);
+      expect(defaultTunEnableFor(isAndroid: false), true);
       expect(defaultTunMtu, 1500);
       expect(tun.mtu, 1500);
       expect(defaultProfileTun.mtu, 1500);
-      expect(patch.tunOverrideKeys, isEmpty);
+      expect(defaultProfileTun.congestionController, 'cubic');
+      expect(defaultProfileTun.strictRoute, true);
+      expect(defaultDnsHijack, const ['any:53', 'tcp://any:53']);
+      expect(defaultProfileTun.dnsHijack, const ['any:53', 'tcp://any:53']);
+      expect(defaultProfileTun.routeAddress, isEmpty);
+      expect(defaultProfileTun.routeExcludeAddress, isEmpty);
+      expect(defaultProfileTun.udpTimeout, 300);
+      expect(defaultProfileTun.disableIcmpForwarding, false);
+      const expectedWindowsKeys = {
+        TunOverrideKey.mtu,
+        TunOverrideKey.congestionController,
+        TunOverrideKey.strictRoute,
+        TunOverrideKey.routeAddress,
+        TunOverrideKey.routeExcludeAddress,
+        TunOverrideKey.dnsHijack,
+        TunOverrideKey.udpTimeout,
+        TunOverrideKey.disableIcmpForwarding,
+      };
+      expect(
+        defaultTunOverrideKeysFor(
+          isDesktop: false,
+          isWindows: false,
+          isLinux: false,
+        ),
+        isEmpty,
+      );
+      expect(
+        defaultTunOverrideKeysFor(
+          isDesktop: true,
+          isWindows: true,
+          isLinux: false,
+        ),
+        expectedWindowsKeys,
+      );
+      expect(
+        defaultTunOverrideKeysFor(
+          isDesktop: true,
+          isWindows: false,
+          isLinux: false,
+        ),
+        expectedWindowsKeys.difference(const {TunOverrideKey.strictRoute}),
+      );
+      expect(
+        defaultTunOverrideKeysFor(
+          isDesktop: true,
+          isWindows: false,
+          isLinux: true,
+        ),
+        TunOverrideKey.values.toSet(),
+      );
+      expect(patch.tunOverrideKeys, platformDefaultTunOverrideKeys);
+      expect(const ProfileOverrides().tunOverrideKeys, isEmpty);
+      expect(ProfileOverrides.fromJson(const {}).tunOverrideKeys, isEmpty);
 
       // Unchanged General defaults.
       expect(appUserAgentName, 'FlClash');
@@ -78,9 +133,9 @@ void main() {
       expect(network.appendSystemDns, false);
       expect(app.openLogs, false);
 
-      // Unchanged Network defaults.
+      // Changed/Unchanged Network defaults.
       expect(vpn.enable, true);
-      expect(network.systemProxy, true);
+      expect(network.systemProxy, false);
       expect(defaultBypassDomain, hasLength(26));
       expect(
         network.bypassDomain,
@@ -100,9 +155,6 @@ void main() {
       final patchFromNull = PatchClashConfig.safeFormJson(null);
       expect(patchFromEmpty, platformDefaultClashConfig);
       expect(patchFromNull, platformDefaultClashConfig);
-      if (!Platform.isAndroid) {
-        expect(patchFromEmpty, defaultClashConfig);
-      }
       expect(
         PatchClashConfig.fromJson(
           jsonDecode(jsonEncode(patchConst.toJson())) as Map<String, Object?>,
@@ -169,7 +221,7 @@ void main() {
       final config = Config.realFromJson({
         'themeProps': const ThemeProps().toJson(),
         'appSettingProps': {'delayTestTimeout': 8000},
-        'networkProps': {'bypassPrivateRoute': true},
+        'networkProps': {'bypassPrivateRoute': true, 'systemProxy': true},
         'vpnProps': {
           'systemProxy': true,
           'allowBypass': true,
@@ -183,17 +235,21 @@ void main() {
           'ipv6': true,
           'test-url': 'https://legacy.example/generate_204',
           'tun-override-keys': <String>[],
-          'tun': {'stack': 'mips', 'mtu': 9000},
+          'tun-override': {'strict-route': false},
+          'tun': {'enable': false, 'stack': 'mips', 'mtu': 9000},
         },
       });
 
       expect(config.appSettingProps.delayTestTimeout, 8000);
       expect(config.networkProps.bypassPrivateRoute, true);
+      expect(config.networkProps.systemProxy, true);
       expect(config.vpnProps.systemProxy, true);
       expect(config.vpnProps.allowBypass, true);
       expect(config.vpnProps.dnsHijacking, false);
+      expect(config.patchClashConfig.tun.enable, false);
       expect(config.patchClashConfig.tun.stack, TunStack.mips);
       expect(config.patchClashConfig.tun.mtu, 9000);
+      expect(config.patchClashConfig.tunOverride.strictRoute, false);
       expect(config.patchClashConfig.tunOverrideKeys, isEmpty);
       expect(config.patchClashConfig.generalOverrideKeys, isEmpty);
       expect(config.patchClashConfig.tcpConcurrent, true);
@@ -259,30 +315,103 @@ void main() {
       expect(Tun.fromJson({'mtu': -1}).mtu, 1500);
       expect(Tun.fromJson({'mtu': null}).mtu, 1500);
       expect(Tun.fromJson({'stack': null}).stack, platformDefaultTunStack);
+      expect(Tun.fromJson({'enable': null}).enable, platformDefaultTunEnable);
+      expect(
+        () => Tun.fromJson({'enable': 'invalid'}),
+        throwsA(anything),
+      );
+      expect(
+        Tun.safeFormJson({'enable': 'invalid'}).enable,
+        platformDefaultTunEnable,
+      );
+    });
+
+    test('salvaging corrupted tun-override-keys preserves existing tun-override', () {
+      expect(
+        () => PatchClashConfig.fromJson(const {'tun-override-keys': 'bad'}),
+        throwsA(anything),
+      );
+      final salvaged = PatchClashConfig.safeFormJson(const {
+        'tun': {'enable': false},
+        'tun-override': {'strict-route': false, 'udp-timeout': 60},
+        'tun-override-keys': 'invalid',
+      });
+      expect(salvaged.tun.enable, false);
+      expect(salvaged.tunOverride.strictRoute, false);
+      expect(salvaged.tunOverride.udpTimeout, 60);
+      expect(salvaged.tunOverrideKeys, platformDefaultTunOverrideKeys);
+
+      final legacyOmittedStrict = PatchClashConfig.fromJson(const {
+        'tun': {'mtu': 1400},
+      });
+      expect(legacyOmittedStrict.tunOverrideKeys, {TunOverrideKey.mtu});
+      expect(legacyOmittedStrict.tunOverride.strictRoute, true);
+
+      final legacyExplicitStrictFalse = PatchClashConfig.fromJson(const {
+        'tun': {'strict-route': false},
+      });
+      expect(legacyExplicitStrictFalse.tunOverrideKeys, isEmpty);
+      expect(legacyExplicitStrictFalse.tunOverride.strictRoute, false);
+
+      expect(
+        ProfileOverrides.fromJson(const {'tun-override-keys': null})
+            .tunOverrideKeys,
+        isEmpty,
+      );
     });
 
     test('platform default TUN stack splits Android and non-Android paths', () {
-      addTearDown(() => debugDefaultTunIsAndroid = null);
+      addTearDown(() {
+        debugDefaultTunIsAndroid = null;
+        debugDefaultTunIsDesktop = null;
+        debugDefaultTunIsWindows = null;
+        debugDefaultTunIsLinux = null;
+      });
 
-      for (final (isAndroid, expected) in const [
-        (true, TunStack.mips),
-        (false, TunStack.mixed),
+      for (final (isAndroid, expected, expectedEnable, expectedKeys) in [
+        (true, TunStack.mips, false, const <TunOverrideKey>{}),
+        (
+          false,
+          TunStack.mixed,
+          true,
+          defaultTunOverrideKeysFor(
+            isDesktop: true,
+            isWindows: Platform.isWindows,
+            isLinux: Platform.isLinux,
+          ),
+        ),
       ]) {
         debugDefaultTunIsAndroid = isAndroid;
         final reason = 'isAndroid=$isAndroid';
 
         expect(platformDefaultTunStack, expected, reason: reason);
+        expect(platformDefaultTunEnable, expectedEnable, reason: reason);
+        expect(platformDefaultTunOverrideKeys, expectedKeys, reason: reason);
+        expect(defaultTunFor(isAndroid: isAndroid).enable, expectedEnable);
         expect(defaultTunFor(isAndroid: isAndroid).stack, expected);
         expect(
           defaultTunFor(isAndroid: isAndroid).congestionController,
           'cubic',
         );
         expect(
+          defaultClashConfigFor(isAndroid: isAndroid).tun.enable,
+          expectedEnable,
+        );
+        expect(
           defaultClashConfigFor(isAndroid: isAndroid).tun.stack,
           expected,
         );
+        expect(
+          defaultClashConfigFor(isAndroid: isAndroid).tunOverrideKeys,
+          expectedKeys,
+        );
 
         final fresh = Config.realFromJson(null);
+        expect(
+          fresh.patchClashConfig.tun.enable,
+          expectedEnable,
+          reason: reason,
+        );
         expect(fresh.patchClashConfig.tun.stack, expected, reason: reason);
         expect(
           fresh.patchClashConfig.tun.congestionController,
@@ -290,12 +419,21 @@ void main() {
           reason: reason,
         );
         expect(fresh.patchClashConfig.tun.mtu, 1500, reason: reason);
-        expect(fresh.patchClashConfig.tunOverrideKeys, isEmpty, reason: reason);
+        expect(
+          fresh.patchClashConfig.tunOverrideKeys,
+          expectedKeys,
+          reason: reason,
+        );
+        expect(fresh.patchClashConfig.tunOverride.strictRoute, true);
+        expect(
+          fresh.patchClashConfig.tunOverride.dnsHijack,
+          const ['any:53', 'tcp://any:53'],
+        );
         expect(fresh.vpnProps.systemProxy, false, reason: reason);
         expect(fresh.vpnProps.allowBypass, false, reason: reason);
         expect(fresh.vpnProps.dnsHijacking, true, reason: reason);
         expect(fresh.networkProps.bypassPrivateRoute, false, reason: reason);
-        expect(fresh.networkProps.systemProxy, true, reason: reason);
+        expect(fresh.networkProps.systemProxy, false, reason: reason);
         expect(fresh.appSettingProps.delayTestTimeout, 2000, reason: reason);
         expect(
           fresh.patchClashConfig.generalOverrideKeys,
@@ -326,6 +464,34 @@ void main() {
             'patchClashConfig': {'tun': null},
           }),
           Config.fromJson(const {
+            'patchClashConfig': {'tun-override-keys': null},
+          }),
+          Config.fromJson(const {
+            'patchClashConfig': {'tun-override-keys': 'invalid'},
+          }),
+        ];
+        for (final config in missingConfigs) {
+          expect(
+            config.patchClashConfig.tun.enable,
+            expectedEnable,
+            reason: reason,
+          );
+          expect(config.patchClashConfig.tun.stack, expected, reason: reason);
+          expect(
+            config.patchClashConfig.tun.congestionController,
+            'cubic',
+            reason: reason,
+          );
+          expect(config.patchClashConfig.tun.mtu, 1500, reason: reason);
+          expect(
+            config.patchClashConfig.tunOverrideKeys,
+            expectedKeys,
+            reason: reason,
+          );
+        }
+
+        final legacyTunConfigs = <Config>[
+          Config.fromJson(const {
             'patchClashConfig': {'tun': <String, Object?>{}},
           }),
           Config.fromJson(const {
@@ -350,7 +516,12 @@ void main() {
             },
           }),
         ];
-        for (final config in missingConfigs) {
+        for (final config in legacyTunConfigs) {
+          expect(
+            config.patchClashConfig.tun.enable,
+            expectedEnable,
+            reason: reason,
+          );
           expect(config.patchClashConfig.tun.stack, expected, reason: reason);
           expect(
             config.patchClashConfig.tun.congestionController,
@@ -358,12 +529,31 @@ void main() {
             reason: reason,
           );
           expect(config.patchClashConfig.tun.mtu, 1500, reason: reason);
-          expect(
-            config.patchClashConfig.tunOverrideKeys,
-            isEmpty,
-            reason: reason,
-          );
         }
+
+        expect(
+          Config.fromJson(const {
+            'patchClashConfig': {'tun-override-keys': <String>[]},
+          }).patchClashConfig.tunOverrideKeys,
+          isEmpty,
+          reason: reason,
+        );
+        expect(
+          Config.fromJson(const {
+            'patchClashConfig': {
+              'tun': {'enable': false},
+            },
+          }).patchClashConfig.tun.enable,
+          false,
+          reason: reason,
+        );
+        expect(
+          Config.fromJson(const {
+            'networkProps': {'systemProxy': true},
+          }).networkProps.systemProxy,
+          true,
+          reason: reason,
+        );
 
         final migrated = Config.fromJson(const {
           'overrideDns': false,
@@ -381,14 +571,25 @@ void main() {
         final missingPatches = <PatchClashConfig>[
           PatchClashConfig.fromJson(const {}),
           PatchClashConfig.fromJson(const {'tun': null}),
+          PatchClashConfig.fromJson(const {'tun-override-keys': null}),
+          PatchClashConfig.safeFormJson(null),
+        ];
+        for (final patch in missingPatches) {
+          expect(patch.tun.enable, expectedEnable, reason: reason);
+          expect(patch.tun.stack, expected, reason: reason);
+          expect(patch.tun.congestionController, 'cubic', reason: reason);
+          expect(patch.tunOverrideKeys, expectedKeys, reason: reason);
+        }
+
+        final legacyPatches = <PatchClashConfig>[
           PatchClashConfig.fromJson(const {'tun': <String, Object?>{}}),
           PatchClashConfig.fromJson(const {
             'tun': {'stack': null},
           }),
-          PatchClashConfig.safeFormJson(null),
           PatchClashConfig.safeFormJson(const {'tun': 'invalid'}),
         ];
-        for (final patch in missingPatches) {
+        for (final patch in legacyPatches) {
+          expect(patch.tun.enable, expectedEnable, reason: reason);
           expect(patch.tun.stack, expected, reason: reason);
           expect(patch.tun.congestionController, 'cubic', reason: reason);
         }
@@ -409,12 +610,13 @@ void main() {
           Tun.safeFormJson(const {'stack': 123}),
         ];
         for (final tun in missingTuns) {
+          expect(tun.enable, expectedEnable, reason: reason);
           expect(tun.stack, expected, reason: reason);
           expect(tun.congestionController, 'cubic', reason: reason);
         }
         expect(
           Tun.fromJson(const {'stack': null, 'mtu': 1400}),
-          Tun(stack: expected, mtu: 1400),
+          Tun(enable: expectedEnable, stack: expected, mtu: 1400),
           reason: reason,
         );
         expect(
@@ -471,6 +673,32 @@ void main() {
             reason: '$reason explicit ${stack.name}',
           );
         }
+      }
+
+      // Desktop sub-platforms keep only keys read on that OS.
+      for (final (isWindows, isLinux, expectedCount, hasStrictRoute, hasGso)
+          in const [
+            (true, false, 8, true, false),
+            (false, false, 7, false, false),
+            (false, true, 15, true, true),
+          ]) {
+        debugDefaultTunIsAndroid = false;
+        debugDefaultTunIsDesktop = true;
+        debugDefaultTunIsWindows = isWindows;
+        debugDefaultTunIsLinux = isLinux;
+
+        final patch = PatchClashConfig.fromJson(const {});
+        expect(patch.tun.enable, isTrue);
+        expect(patch.tunOverrideKeys, hasLength(expectedCount));
+        expect(
+          patch.tunOverrideKeys.contains(TunOverrideKey.strictRoute),
+          hasStrictRoute,
+        );
+        expect(
+          patch.tunOverrideKeys.contains(TunOverrideKey.gso),
+          hasGso,
+        );
+        expect(patch, platformDefaultClashConfig);
       }
     });
 

@@ -16,7 +16,35 @@ const defaultTun = Tun();
 @visibleForTesting
 bool? debugDefaultTunIsAndroid;
 
+@visibleForTesting
+bool? debugDefaultTunIsDesktop;
+
+@visibleForTesting
+bool? debugDefaultTunIsWindows;
+
+@visibleForTesting
+bool? debugDefaultTunIsLinux;
+
 bool get _defaultTunIsAndroid => debugDefaultTunIsAndroid ?? system.isAndroid;
+
+bool get _defaultTunIsDesktop =>
+    debugDefaultTunIsDesktop ??
+    (debugDefaultTunIsAndroid != null
+        ? !debugDefaultTunIsAndroid!
+        : system.isDesktop);
+
+bool get _defaultTunIsWindows =>
+    debugDefaultTunIsWindows ??
+    (debugDefaultTunIsAndroid == true ? false : system.isWindows);
+
+bool get _defaultTunIsLinux =>
+    debugDefaultTunIsLinux ??
+    (debugDefaultTunIsAndroid == true ? false : system.isLinux);
+
+bool defaultTunEnableFor({required bool isAndroid}) => !isAndroid;
+
+bool get platformDefaultTunEnable =>
+    defaultTunEnableFor(isAndroid: _defaultTunIsAndroid);
 
 TunStack defaultTunStackFor({required bool isAndroid}) =>
     isAndroid ? TunStack.mips : TunStack.mixed;
@@ -24,16 +52,78 @@ TunStack defaultTunStackFor({required bool isAndroid}) =>
 TunStack get platformDefaultTunStack =>
     defaultTunStackFor(isAndroid: _defaultTunIsAndroid);
 
-Tun defaultTunFor({required bool isAndroid}) =>
-    Tun(stack: defaultTunStackFor(isAndroid: isAndroid));
+// Where sing-tun reads each key: strict-route in its Linux and Windows
+// routing, the Linux-only ones in its Linux device setup and routing rules.
+bool isTunOverrideKeySupported(
+  TunOverrideKey key, {
+  required bool isLinux,
+  required bool isWindows,
+}) => switch (key) {
+  TunOverrideKey.strictRoute => isLinux || isWindows,
+  TunOverrideKey.gso ||
+  TunOverrideKey.includeInterface ||
+  TunOverrideKey.excludeInterface ||
+  TunOverrideKey.includeUid ||
+  TunOverrideKey.excludeUid ||
+  TunOverrideKey.excludeSrcPort ||
+  TunOverrideKey.excludeDstPort => isLinux,
+  _ => true,
+};
+
+Set<TunOverrideKey> defaultTunOverrideKeysFor({
+  required bool isDesktop,
+  required bool isWindows,
+  required bool isLinux,
+}) {
+  if (!isDesktop) {
+    return const {};
+  }
+  return {
+    for (final key in TunOverrideKey.values)
+      if (isTunOverrideKeySupported(key, isLinux: isLinux, isWindows: isWindows))
+        key,
+  };
+}
+
+Set<TunOverrideKey> get platformDefaultTunOverrideKeys =>
+    defaultTunOverrideKeysFor(
+      isDesktop: _defaultTunIsDesktop,
+      isWindows: _defaultTunIsWindows,
+      isLinux: _defaultTunIsLinux,
+    );
+
+Tun defaultTunFor({required bool isAndroid}) => Tun(
+  enable: defaultTunEnableFor(isAndroid: isAndroid),
+  stack: defaultTunStackFor(isAndroid: isAndroid),
+);
 
 Tun get platformDefaultTun => defaultTunFor(isAndroid: _defaultTunIsAndroid);
 
-PatchClashConfig defaultClashConfigFor({required bool isAndroid}) =>
-    PatchClashConfig(tun: defaultTunFor(isAndroid: isAndroid));
+PatchClashConfig defaultClashConfigFor({
+  required bool isAndroid,
+  bool? isDesktop,
+  bool? isWindows,
+  bool? isLinux,
+}) {
+  final desktop = isDesktop ?? !isAndroid;
+  final windows = isWindows ?? (isAndroid ? false : system.isWindows);
+  final linux = isLinux ?? (isAndroid ? false : system.isLinux);
+  return PatchClashConfig(
+    tun: defaultTunFor(isAndroid: isAndroid),
+    tunOverrideKeys: defaultTunOverrideKeysFor(
+      isDesktop: desktop,
+      isWindows: windows,
+      isLinux: linux,
+    ),
+  );
+}
 
-PatchClashConfig get platformDefaultClashConfig =>
-    defaultClashConfigFor(isAndroid: _defaultTunIsAndroid);
+PatchClashConfig get platformDefaultClashConfig => defaultClashConfigFor(
+  isAndroid: _defaultTunIsAndroid,
+  isDesktop: _defaultTunIsDesktop,
+  isWindows: _defaultTunIsWindows,
+  isLinux: _defaultTunIsLinux,
+);
 
 const defaultDns = Dns();
 const defaultNtp = Ntp();
@@ -78,7 +168,7 @@ const congestionControllers = [
   'bbr',
   'bbr3',
 ];
-const defaultDnsHijack = ['any:53'];
+const defaultDnsHijack = ['any:53', 'tcp://any:53'];
 const defaultTunUdpTimeout = 300;
 
 const privateRouteAddress = [
@@ -1164,7 +1254,7 @@ Map<Object?, Object?> _rawSniff(Map<String, dynamic> raw) {
 @freezed
 abstract class Tun with _$Tun {
   const factory Tun({
-    @Default(false) bool enable,
+    @JsonKey(readValue: _readTunEnable) @Default(false) bool enable,
     @Default(defaultTunDevice) String device,
     @JsonKey(readValue: _readTunStack) @Default(TunStack.mixed) TunStack stack,
     @JsonKey(name: 'route-address') @Default([]) List<String> routeAddress,
@@ -1189,6 +1279,9 @@ abstract class Tun with _$Tun {
     return decodeSalvaging('tun config', json, Tun.fromJson);
   }
 }
+
+Object? _readTunEnable(Map<dynamic, dynamic> json, String key) =>
+    json[key] ?? platformDefaultTunEnable;
 
 Object? _readTunStack(Map<dynamic, dynamic> json, String key) =>
     json[key] ?? platformDefaultTunStack.name;
@@ -1591,7 +1684,7 @@ abstract class ProfileTun with _$ProfileTun {
     @Default(defaultCongestionController)
     @JsonKey(name: 'congestion-controller')
     String congestionController,
-    @Default(false) @JsonKey(name: 'strict-route') bool strictRoute,
+    @Default(true) @JsonKey(name: 'strict-route') bool strictRoute,
     @Default([]) @JsonKey(name: 'route-address') List<String> routeAddress,
     @Default([])
     @JsonKey(name: 'route-exclude-address')
@@ -1626,6 +1719,9 @@ abstract class ProfileTun with _$ProfileTun {
 
 const _tunOverrideKeysJsonKey = 'tun-override-keys';
 
+Object? _readTunOverrideKeys(Map<dynamic, dynamic> json, String key) =>
+    json[key] ?? [for (final item in platformDefaultTunOverrideKeys) item.path];
+
 Set<TunOverrideKey> _tunOverrideKeysFromJson(List<Object?> json) => {
   for (final path in json)
     ?TunOverrideKey.values.firstWhereOrNull((key) => key.path == path),
@@ -1639,14 +1735,19 @@ extension TunOverrideExt on ProfileTun {
 /// Network TUN values changed from their defaults become app-wide overrides.
 Map<String, Object?> _withLegacyTunOverride(Map<String, Object?> json) {
   final raw = json['tun'];
-  if (json.containsKey(_tunOverrideKeysJsonKey) || raw is! Map) {
+  if (json.containsKey(_tunOverrideKeysJsonKey) ||
+      json.containsKey('tun-override') ||
+      raw is! Map) {
     return json;
   }
   final tun = Tun.safeFormJson(Map<String, Object?>.from(raw));
+  final explicitStrictRoute = raw['strict-route'] is bool
+      ? raw['strict-route'] as bool
+      : null;
   final override = ProfileTun(
     mtu: tun.mtu,
     congestionController: tun.congestionController,
-    strictRoute: raw['strict-route'] == true,
+    strictRoute: explicitStrictRoute ?? defaultProfileTun.strictRoute,
     routeAddress: tun.routeAddress,
     routeExcludeAddress: tun.routeExcludeAddress,
   );
@@ -1657,7 +1758,7 @@ Map<String, Object?> _withLegacyTunOverride(Map<String, Object?> json) {
       if (tun.mtu != defaultTunMtu) TunOverrideKey.mtu.path,
       if (tun.congestionController != defaultCongestionController)
         TunOverrideKey.congestionController.path,
-      if (override.strictRoute) TunOverrideKey.strictRoute.path,
+      if (explicitStrictRoute == true) TunOverrideKey.strictRoute.path,
       if (tun.routeAddress.isNotEmpty) TunOverrideKey.routeAddress.path,
       if (tun.routeExcludeAddress.isNotEmpty)
         TunOverrideKey.routeExcludeAddress.path,
@@ -2207,7 +2308,11 @@ abstract class PatchClashConfig with _$PatchClashConfig {
     @JsonKey(name: 'tun-override', fromJson: ProfileTun.safeFromJson)
     ProfileTun tunOverride,
     @Default({})
-    @JsonKey(name: _tunOverrideKeysJsonKey, fromJson: _tunOverrideKeysFromJson)
+    @JsonKey(
+      name: _tunOverrideKeysJsonKey,
+      readValue: _readTunOverrideKeys,
+      fromJson: _tunOverrideKeysFromJson,
+    )
     Set<TunOverrideKey> tunOverrideKeys,
     @Default(defaultGeoXUrl)
     @JsonKey(

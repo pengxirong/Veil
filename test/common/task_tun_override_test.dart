@@ -195,4 +195,49 @@ void main() {
     );
     expect(fromDefault['mtu'], 1400);
   });
+
+  test('Windows factory defaults emit all 8 anti-leak TUN override keys', () async {
+    final winPatch = defaultClashConfigFor(
+      isAndroid: false,
+      isDesktop: true,
+      isWindows: true,
+      isLinux: false,
+    );
+    final result = await makeRealProfileTask(
+      MakeRealProfileState(
+        profilesPath: '/profiles',
+        profileId: 1,
+        rawConfig: const {
+          'tun': {
+            'mtu': 1400,
+            'strict-route': false,
+            'dns-hijack': ['198.18.0.2:53'],
+            'route-exclude-address': ['100.64.0.0/10'],
+          },
+        },
+        realPatchConfig: winPatch,
+        overrides: ProfileOverrides(
+          tun: winPatch.tunOverride,
+          tunOverrideKeys: winPatch.tunOverrideKeys,
+        ),
+        bypassPrivateRoute: false,
+        appendSystemDns: false,
+        proxyGroups: const [],
+        rules: const [],
+        addedRules: const [],
+        defaultUA: 'FlClash-Test',
+      ),
+    );
+    final tun = (loadYaml(result.yaml) as YamlMap)['tun'] as YamlMap;
+    expect(tun['enable'], true);
+    expect(tun['stack'], 'mixed');
+    expect(tun['mtu'], 1500);
+    expect(tun['congestion-controller'], 'cubic');
+    expect(tun['strict-route'], true);
+    expect(tun['route-address'], isEmpty);
+    expect(tun['route-exclude-address'], isEmpty);
+    expect(tun['dns-hijack'], ['any:53', 'tcp://any:53']);
+    expect(tun['udp-timeout'], 300);
+    expect(tun['disable-icmp-forwarding'], false);
+  });
 }

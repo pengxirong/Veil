@@ -51,24 +51,6 @@ final tunCongestionAvailable = coreCapabilitiesStateProvider.select(
   (capabilities) => capabilities.supportsTunCongestionController,
 );
 
-// Where sing-tun reads each key: strict-route in its Linux and Windows
-// routing, the Linux-only ones in its Linux device setup and routing rules.
-bool _isRead(
-  TunOverrideKey key, {
-  required bool isLinux,
-  required bool isWindows,
-}) => switch (key) {
-  TunOverrideKey.strictRoute => isLinux || isWindows,
-  TunOverrideKey.gso ||
-  TunOverrideKey.includeInterface ||
-  TunOverrideKey.excludeInterface ||
-  TunOverrideKey.includeUid ||
-  TunOverrideKey.excludeUid ||
-  TunOverrideKey.excludeSrcPort ||
-  TunOverrideKey.excludeDstPort => isLinux,
-  _ => true,
-};
-
 const _maxUid = 0xFFFFFFFF;
 
 const _maxPort = 65535;
@@ -78,7 +60,8 @@ List<TunOverrideKey> _tunOverrideKeys({
   required bool isWindows,
 }) => [
   for (final key in TunOverrideKey.values)
-    if (_isRead(key, isLinux: isLinux, isWindows: isWindows)) key,
+    if (isTunOverrideKeySupported(key, isLinux: isLinux, isWindows: isWindows))
+      key,
 ];
 
 typedef _TunState = OverrideState<TunOverrideKey, ProfileTun>;

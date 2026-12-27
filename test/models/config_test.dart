@@ -431,7 +431,7 @@ void main() {
   group('NetworkProps JSON round-trip', () {
     test('default values', () {
       const props = NetworkProps();
-      expect(props.systemProxy, true);
+      expect(props.systemProxy, false);
       expect(props.bypassDomain, defaultBypassDomain);
       expect(props.bypassPrivateRoute, false);
       expect(props.appendSystemDns, false);
@@ -869,8 +869,9 @@ void main() {
     );
 
     test('drops every field the update params patch live', () {
-      final live = defaultClashConfig.copyWith(
-        tun: const Tun(enable: true, stack: TunStack.gvisor, mtu: 1500),
+      final base = platformDefaultClashConfig;
+      final live = base.copyWith(
+        tun: Tun(enable: !base.tun.enable, stack: TunStack.gvisor, mtu: 1500),
         mixedPort: 8899,
         allowLan: true,
         findProcessMode: FindProcessMode.always,
@@ -887,16 +888,16 @@ void main() {
         testUrl: 'https://probe.test/204',
       );
 
-      final defaults = defaultClashConfig.toJson();
+      final defaults = base.toJson();
       final liveKeys = liveParams(
-        defaultClashConfig,
+        base,
       ).toJson().keys.where(defaults.containsKey);
       expect(liveKeys, isNotEmpty);
       for (final key in liveKeys) {
         expect(live.toJson()[key], isNot(defaults[key]), reason: key);
         expect(live.setupOnly.toJson()[key], defaults[key], reason: key);
       }
-      expect(live.setupOnly, defaultClashConfig.setupOnly);
+      expect(live.setupOnly, base.setupOnly);
     });
 
     test('keeps each field only a full setup carries', () {
@@ -1144,7 +1145,7 @@ void main() {
       const config = Config(themeProps: ThemeProps());
       final restored = roundTrip(() => config.toJson(), Config.fromJson);
       expect(restored.currentProfileId, null);
-      expect(restored.networkProps.systemProxy, true);
+      expect(restored.networkProps.systemProxy, false);
       expect(restored.vpnProps.enable, true);
       expect(restored.hotKeyActions, isEmpty);
     });

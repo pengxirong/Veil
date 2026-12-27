@@ -38,6 +38,7 @@ final _toggleCases = <_ToggleCase>[
     'TUN',
     const TUNItem(),
     (c) => c.read(patchClashConfigProvider).tun.enable,
+    initial: platformDefaultTunEnable,
   ),
   _ToggleCase(
     'allow bypass',
@@ -53,7 +54,6 @@ final _toggleCases = <_ToggleCase>[
     'system proxy',
     const SystemProxyItem(),
     (c) => c.read(networkSettingProvider).systemProxy,
-    initial: true,
   ),
   _ToggleCase('ipv6', const Ipv6Item(), (c) => c.read(vpnSettingProvider).ipv6),
   _ToggleCase(
@@ -246,9 +246,77 @@ void main() {
           .update((state) => state.copyWith(tunOverrideKeys: keys));
     }
 
+    testWidgets('desktop defaults show all 8 Windows override rows without add row', (
+      tester,
+    ) async {
+      addTearDown(() {
+        debugDefaultTunIsAndroid = null;
+        debugDefaultTunIsDesktop = null;
+        debugDefaultTunIsWindows = null;
+        debugDefaultTunIsLinux = null;
+      });
+      debugDefaultTunIsAndroid = false;
+      debugDefaultTunIsDesktop = true;
+      debugDefaultTunIsWindows = true;
+      debugDefaultTunIsLinux = false;
+
+      final winContainer = ProviderContainer(
+        overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+      );
+      addTearDown(winContainer.dispose);
+      final prevContainer = globalState.container;
+      globalState.container = winContainer;
+      addTearDown(() => globalState.container = prevContainer);
+      winContainer.read(viewSizeProvider.notifier).value = const Size(
+        1200,
+        1000,
+      );
+
+      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: winContainer,
+          child: TestApp(
+            child: HostScaffold(
+              body: ListView(children: [desktopSection(isWindows: true)]),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final l = currentAppLocalizations;
+      final config = winContainer.read(patchClashConfigProvider);
+      expect(config.tun.enable, isTrue);
+      expect(config.tun.stack, TunStack.mixed);
+      expect(config.tunOverrideKeys, hasLength(8));
+      expect(config.tunOverride.mtu, 1500);
+      expect(config.tunOverride.congestionController, 'cubic');
+      expect(config.tunOverride.strictRoute, isTrue);
+      expect(config.tunOverride.routeAddress, isEmpty);
+      expect(config.tunOverride.routeExcludeAddress, isEmpty);
+      expect(config.tunOverride.dnsHijack, const ['any:53', 'tcp://any:53']);
+      expect(config.tunOverride.udpTimeout, 300);
+      expect(config.tunOverride.disableIcmpForwarding, isFalse);
+      expect(find.text('MTU'), findsOneWidget);
+      expect(find.text(l.congestionController), findsOneWidget);
+      expect(find.text(l.strictRoute), findsOneWidget);
+      expect(find.text(l.routeAddress), findsOneWidget);
+      expect(find.text(l.routeExcludeAddress), findsOneWidget);
+      expect(find.text(l.dnsHijacking), findsOneWidget);
+      expect(find.text(l.udpTimeout), findsOneWidget);
+      expect(find.text(l.disableIcmpForwarding), findsOneWidget);
+      expect(find.text(l.addOverrideEntry), findsNothing);
+    });
+
     testWidgets('desktop adds an override from the last row of the section', (
       tester,
     ) async {
+      setOverrideKeys(const {});
       await pumpItem(tester, desktopSection());
       final l = currentAppLocalizations;
       expect(find.text(l.bypassPrivateRoute), findsOneWidget);

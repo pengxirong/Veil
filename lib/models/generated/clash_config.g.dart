@@ -272,7 +272,7 @@ Map<String, dynamic> _$SnifferConfigToJson(_SnifferConfig instance) =>
     };
 
 _Tun _$TunFromJson(Map<String, dynamic> json) => _Tun(
-  enable: json['enable'] as bool? ?? false,
+  enable: _readTunEnable(json, 'enable') as bool? ?? false,
   device: json['device'] as String? ?? defaultTunDevice,
   stack:
       $enumDecodeNullable(_$TunStackEnumMap, _readTunStack(json, 'stack')) ??
@@ -484,7 +484,7 @@ _ProfileTun _$ProfileTunFromJson(Map<String, dynamic> json) => _ProfileTun(
   mtu: (json['mtu'] as num?)?.toInt() ?? defaultTunMtu,
   congestionController:
       json['congestion-controller'] as String? ?? defaultCongestionController,
-  strictRoute: json['strict-route'] as bool? ?? false,
+  strictRoute: json['strict-route'] as bool? ?? true,
   routeAddress:
       (json['route-address'] as List<dynamic>?)
           ?.map((e) => e as String)
@@ -915,9 +915,11 @@ _PatchClashConfig _$PatchClashConfigFromJson(Map<String, dynamic> json) =>
           : ProfileTun.safeFromJson(
               json['tun-override'] as Map<String, Object?>,
             ),
-      tunOverrideKeys: json['tun-override-keys'] == null
+      tunOverrideKeys: _readTunOverrideKeys(json, 'tun-override-keys') == null
           ? const {}
-          : _tunOverrideKeysFromJson(json['tun-override-keys'] as List),
+          : _tunOverrideKeysFromJson(
+              _readTunOverrideKeys(json, 'tun-override-keys') as List,
+            ),
       geoXUrl: json['geox-url'] == null
           ? defaultGeoXUrl
           : _geoXUrlFromJson(json['geox-url'] as Map<String, Object?>?),

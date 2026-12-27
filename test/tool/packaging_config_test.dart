@@ -41,4 +41,34 @@ void main() {
     expect(macros, contains('%global debug_package %{nil}'));
     expect(macros, contains('%global __os_install_post %{nil}'));
   });
+
+  group('Windows packaging metadata', () {
+    test('uses Veil publisher metadata and keeps coexistence identifiers', () {
+      final config =
+          loadYaml(
+                File('windows/packaging/exe/make_config.yaml')
+                    .readAsStringSync(),
+              )
+              as YamlMap;
+
+      expect(config['app_id'], '7C323B89-DF73-4F48-A6DC-82DBC40B4C60');
+      expect(config['app_name'], 'FlClashMod');
+      expect(config['display_name'], 'Veil');
+      expect(config['executable_name'], 'FlClashMod.exe');
+      expect(config['publisher'], 'pengxirong');
+      expect(config['publisher_url'], 'https://github.com/pengxirong/Veil');
+      for (final value in config.values) {
+        final lower = value.toString().toLowerCase();
+        expect(lower, isNot(contains('chen08209')));
+        expect(lower, isNot(contains('github.com/chen08209/flclash')));
+      }
+
+      final iss = File('windows/packaging/exe/inno_setup.iss')
+          .readAsStringSync();
+      expect(iss, contains('AppPublisher={{PUBLISHER_NAME}}'));
+      expect(iss, contains('AppPublisherURL={{PUBLISHER_URL}}'));
+      expect(iss, contains('AppSupportURL={{PUBLISHER_URL}}'));
+      expect(iss, contains('AppUpdatesURL={{PUBLISHER_URL}}'));
+    });
+  });
 }
